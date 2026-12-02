@@ -455,4 +455,32 @@ class SignatureFeaturesTest {
         assertTrue(deleted)
         assertNull(databaseManager.getDocument(collection, "doc_100"))
     }
+
+    // 15. NETWORK IP RESOLUTION & CROSS-DEVICE REACHABILITY TESTS
+    @Test
+    fun `hardware telemetry manager resolves valid device ip address`() {
+        val ip = hardwareTelemetryManager.getDeviceIpAddress()
+        assertNotNull(ip)
+        assertTrue(ip.isNotEmpty())
+        // Should resolve to private IPv4 address or 127.0.0.1 loopback fallback
+        assertTrue(ip == "127.0.0.1" || ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))
+    }
+
+    // 16. SERVER SERVICE INTENT & LOCKING CONSTANTS TESTS
+    @Test
+    fun `hearth server service action constants match expected intents`() {
+        assertEquals("app.hearth.server.ACTION_START", app.hearth.server.service.HearthServerService.ACTION_START)
+        assertEquals("app.hearth.server.ACTION_STOP", app.hearth.server.service.HearthServerService.ACTION_STOP)
+    }
+
+    // 17. HTTP SERVER CONFIGURATION & CORS HEADERS TESTS
+    @Test
+    fun `hearth http server generates secure tokens and pins`() {
+        val pin = httpServer.sessionPin
+        val token = httpServer.sessionToken
+        assertNotNull(pin)
+        assertEquals(6, pin.length)
+        assertNotNull(token)
+        assertTrue(token.isNotEmpty())
+    }
 }

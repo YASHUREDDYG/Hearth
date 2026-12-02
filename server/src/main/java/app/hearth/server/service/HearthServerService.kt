@@ -8,8 +8,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.http.HearthHttpServer
@@ -32,6 +34,9 @@ class HearthServerService : Service() {
     lateinit var telemetryManager: HardwareTelemetryManager
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     companion object {
         const val CHANNEL_ID = "hearth_server_channel"
@@ -83,6 +88,7 @@ class HearthServerService : Service() {
                     e.printStackTrace()
                 }
             }
+            releaseLocks()
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             } catch (e: Throwable) {
@@ -92,8 +98,64 @@ class HearthServerService : Service() {
             return START_NOT_STICKY
         }
 
+        acquireLocks()
         startServerAndForeground()
         return START_STICKY
+    }
+
+    private fun acquireLocks() {
+        try {
+            if (wakeLock == null || wakeLock?.isHeld == false) {
+                val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                wakeLock = powerManager?.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK,
+                    "Hearth::ServerWakeLock"
+                )?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+
+        try {
+            if (wifiLock == null || wifiLock?.isHeld == false) {
+                val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                @Suppress("DEPRECATION")
+                wifiLock = wifiManager?.createWifiLock(
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+                    "Hearth::ServerWifiLock"
+                )?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun releaseLocks() {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        } finally {
+            wakeLock = null
+        }
+
+        try {
+            if (wifiLock?.isHeld == true) {
+                wifiLock?.release()
+            }
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        } finally {
+            wifiLock = null
+        }
     }
 
     private fun startServerAndForeground() {
@@ -228,6 +290,7 @@ class HearthServerService : Service() {
         } catch (e: Throwable) {
             e.printStackTrace()
         }
+        releaseLocks()
         serviceScope.cancel()
         super.onDestroy()
     }

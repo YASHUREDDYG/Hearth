@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Environment
 import android.os.StatFs
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -185,39 +187,130 @@ class HardwareTelemetryManager @Inject constructor(
         }
     }
 
+    fun getDeviceIpAddress(): String {
+        return discoverDeviceIp()
+    }
+
     private fun discoverDeviceIp(): String {
-        return try {
+        try {
             val interfaces = try {
                 NetworkInterface.getNetworkInterfaces()
             } catch (e: Throwable) {
                 null
-            } ?: return "127.0.0.1"
+            }
 
-            while (interfaces.hasMoreElements()) {
-                val ni = try {
-                    interfaces.nextElement()
-                } catch (e: Throwable) {
-                    null
-                } ?: continue
+            if (interfaces != null) {
+                var bestWlanIp: String? = null
+                var bestEthIp: String? = null
+                var bestRndisIp: String? = null
+                var bestOtherIp: String? = null
 
-                val isUp = try { ni.isUp } catch (e: Throwable) { false }
-                val isLoopback = try { ni.isLoopback } catch (e: Throwable) { true }
-                if (!isUp || isLoopback) continue
+                while (interfaces.hasMoreElements()) {
+                    val ni = try {
+                        interfaces.nextElement()
+                    } catch (e: Throwable) {
+                        null
+                    } ?: continue
 
-                val addrs = try { ni.inetAddresses } catch (e: Throwable) { null } ?: continue
-                while (addrs.hasMoreElements()) {
-                    val addr = try { addrs.nextElement() } catch (e: Throwable) { null } ?: continue
-                    if (!addr.isLoopbackAddress && addr is Inet4Address) {
-                        val hostAddress = try { addr.hostAddress } catch (e: Throwable) { null }
-                        if (!hostAddress.isNullOrEmpty() && hostAddress != "127.0.0.1") {
-                            return hostAddress
+                    val name = ni.name.lowercase(Locale.US)
+                    val isUp = try { ni.isUp } catch (e: Throwable) { false }
+                    val isLoopback = try { ni.isLoopback } catch (e: Throwable) { true }
+                    if (!isUp || isLoopback) continue
+
+                    if (isIgnoredInterface(name)) continue
+
+                    val addrs = try { ni.inetAddresses } catch (e: Throwable) { null } ?: continue
+                    while (addrs.hasMoreElements()) {
+                        val addr = try { addrs.nextElement() } catch (e: Throwable) { null } ?: continue
+                        if (!addr.isLoopbackAddress && addr is Inet4Address) {
+                            val hostAddress = try { addr.hostAddress } catch (e: Throwable) { null }
+                            if (!hostAddress.isNullOrEmpty() && isValidPrivateIp(hostAddress)) {
+                                when {
+                                    name.startsWith("wlan") && bestWlanIp == null -> bestWlanIp = hostAddress
+                                    name.startsWith("eth") && bestEthIp == null -> bestEthIp = hostAddress
+                                    (name.startsWith("rndis") || name.startsWith("usb")) && bestRndisIp == null -> bestRndisIp = hostAddress
+                                    bestOtherIp == null -> bestOtherIp = hostAddress
+                                }
+                            }
                         }
                     }
                 }
+
+                val prioritizedIp = bestWlanIp ?: bestEthIp ?: bestRndisIp ?: bestOtherIp
+                if (prioritizedIp != null) {
+                    return prioritizedIp
+                }
             }
-            "127.0.0.1"
         } catch (e: Throwable) {
-            "127.0.0.1"
+            e.printStackTrace()
+        }
+
+        // Secondary fallback querying WifiManager
+        val wifiIp = getWifiManagerIp()
+        if (wifiIp != null) {
+            return wifiIp
+        }
+
+        return "127.0.0.1"
+    }
+
+    private fun isIgnoredInterface(name: String): Boolean {
+        val lower = name.lowercase(Locale.US)
+        return lower.contains("p2p") ||
+                lower.contains("direct") ||
+                lower.contains("rmnet") ||
+                lower.contains("ccmni") ||
+                lower.contains("pdp") ||
+                lower.contains("wwan") ||
+                lower.contains("dummy") ||
+                lower.contains("tun") ||
+                lower.contains("tap") ||
+                lower.contains("v4-") ||
+                lower.contains("clat") ||
+                lower.startsWith("lo")
+    }
+
+    private fun isValidPrivateIp(ip: String): Boolean {
+        if (ip == "127.0.0.1" || ip.startsWith("127.")) return false
+        if (ip.startsWith("192.168.49.")) return false
+
+        if (ip.startsWith("10.")) return true
+        if (ip.startsWith("192.168.")) return true
+
+        val parts = ip.split(".")
+        if (parts.size == 4) {
+            if (parts[0] == "172") {
+                val second = parts[1].toIntOrNull()
+                if (second != null && second in 16..31) {
+                    return true
+                }
+            }
+        }
+
+        return false
+    }
+
+    private fun getWifiManagerIp(): String? {
+        return try {
+            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                ?: return null
+
+            @Suppress("DEPRECATION")
+            val ipInt = wifiManager.connectionInfo?.ipAddress ?: wifiManager.dhcpInfo?.ipAddress ?: 0
+            if (ipInt == 0) return null
+
+            val ip = String.format(
+                Locale.US,
+                "%d.%d.%d.%d",
+                ipInt and 0xff,
+                ipInt shr 8 and 0xff,
+                ipInt shr 16 and 0xff,
+                ipInt shr 24 and 0xff
+            )
+
+            if (isValidPrivateIp(ip)) ip else null
+        } catch (e: Throwable) {
+            null
         }
     }
 }

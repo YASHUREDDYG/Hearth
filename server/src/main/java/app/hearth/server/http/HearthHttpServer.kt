@@ -94,7 +94,7 @@ class HearthHttpServer @Inject constructor(
         try {
             this.port = if (isRooted) 80 else boundServer.second
             val server = boundServer.first
-            server.executor = Executors.newFixedThreadPool(6)
+            server.executor = Executors.newFixedThreadPool(16)
 
             // API Handlers
             server.createContext("/api/login", HttpHandler { exchange: HttpExchange -> handleLogin(exchange) })
@@ -179,7 +179,12 @@ class HearthHttpServer @Inject constructor(
 
     private inner class StaticAssetHandler : HttpHandler {
         override fun handle(exchange: HttpExchange) {
-            if (exchange.requestMethod != "GET") {
+            if (exchange.requestMethod.equals("OPTIONS", ignoreCase = true)) {
+                sendCorsOptionsResponse(exchange)
+                return
+            }
+
+            if (exchange.requestMethod != "GET" && exchange.requestMethod != "HEAD") {
                 sendJsonResponse(exchange, 405, """{"error":"Method Not Allowed"}""")
                 return
             }
@@ -205,6 +210,7 @@ class HearthHttpServer @Inject constructor(
 
             try {
                 val bytes = context.assets.open(assetPath).use { it.readBytes() }
+                applyCorsAndKeepAliveHeaders(exchange)
                 exchange.responseHeaders.set("Content-Type", mimeType)
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
@@ -212,11 +218,13 @@ class HearthHttpServer @Inject constructor(
                 val fallbackHtml = "dashboard/index.html"
                 try {
                     val bytes = context.assets.open(fallbackHtml).use { it.readBytes() }
+                    applyCorsAndKeepAliveHeaders(exchange)
                     exchange.responseHeaders.set("Content-Type", "text/html; charset=utf-8")
                     exchange.sendResponseHeaders(200, bytes.size.toLong())
                     exchange.responseBody.use { it.write(bytes) }
                 } catch (e2: Exception) {
                     val notFoundMsg = "404 Not Found"
+                    applyCorsAndKeepAliveHeaders(exchange)
                     exchange.sendResponseHeaders(404, notFoundMsg.length.toLong())
                     exchange.responseBody.use { it.write(notFoundMsg.toByteArray()) }
                 }
@@ -479,20 +487,24 @@ class HearthHttpServer @Inject constructor(
         return BufferedReader(InputStreamReader(exchange.requestBody, Charsets.UTF_8)).use { it.readText() }
     }
 
+    private fun applyCorsAndKeepAliveHeaders(exchange: HttpExchange) {
+        exchange.responseHeaders.set("Access-Control-Allow-Origin", "*")
+        exchange.responseHeaders.set("Access-Control-Allow-Headers", "*")
+        exchange.responseHeaders.set("Access-Control-Allow-Methods", "*")
+        exchange.responseHeaders.set("Connection", "keep-alive")
+    }
+
     private fun sendJsonResponse(exchange: HttpExchange, statusCode: Int, json: String) {
         val bytes = json.toByteArray(Charsets.UTF_8)
+        applyCorsAndKeepAliveHeaders(exchange)
         exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
-        exchange.responseHeaders.set("Access-Control-Allow-Origin", "*")
-        exchange.responseHeaders.set("Access-Control-Allow-Headers", "Content-Type, X-Hearth-Auth, Authorization, X-Requested-With")
-        exchange.responseHeaders.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         exchange.sendResponseHeaders(statusCode, bytes.size.toLong())
         exchange.responseBody.use { it.write(bytes) }
     }
 
     private fun sendCorsOptionsResponse(exchange: HttpExchange) {
-        exchange.responseHeaders.set("Access-Control-Allow-Origin", "*")
-        exchange.responseHeaders.set("Access-Control-Allow-Headers", "Content-Type, X-Hearth-Auth, Authorization, X-Requested-With")
-        exchange.responseHeaders.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+        applyCorsAndKeepAliveHeaders(exchange)
+        exchange.responseHeaders.set("Access-Control-Max-Age", "86400")
         exchange.sendResponseHeaders(204, -1)
     }
 
