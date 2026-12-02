@@ -39,6 +39,7 @@ fun HearthServerEngineCard(
     modifier: Modifier = Modifier,
     isGlobalTunnelActive: Boolean = false,
     globalTunnelUrl: String = "",
+    isConnecting: Boolean = false,
     onToggleGlobalTunnel: ((Boolean) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -193,7 +194,7 @@ fun HearthServerEngineCard(
                     Icon(
                         imageVector = Icons.Rounded.Public,
                         contentDescription = "Global Tunnel",
-                        tint = if (isGlobalTunnelActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                        tint = if (isGlobalTunnelActive || isConnecting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(22.dp)
                     )
                     Column {
@@ -211,7 +212,7 @@ fun HearthServerEngineCard(
                 }
 
                 Switch(
-                    checked = isGlobalTunnelActive,
+                    checked = isGlobalTunnelActive || isConnecting,
                     onCheckedChange = { checked ->
                         haptics.performClick()
                         onToggleGlobalTunnel?.invoke(checked)
@@ -219,8 +220,38 @@ fun HearthServerEngineCard(
                 )
             }
 
-            // Public HTTPS URL Box (When Tunnel Active)
-            AnimatedVisibility(visible = isGlobalTunnelActive && globalTunnelUrl.isNotBlank()) {
+            // Connecting Progress Spinner Box (When Tunnel is connecting or active without URL yet)
+            AnimatedVisibility(visible = isConnecting || (isGlobalTunnelActive && globalTunnelUrl.isBlank())) {
+                Column(modifier = Modifier.padding(top = 10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.5.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Connecting Outbound Reverse Tunnel Gateway...",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Public HTTPS URL Box (When Tunnel Active and URL ready)
+            AnimatedVisibility(visible = isGlobalTunnelActive && globalTunnelUrl.isNotBlank() && !isConnecting) {
                 Column(modifier = Modifier.padding(top = 10.dp)) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -350,6 +381,7 @@ fun HearthServerEngineCardPreview() {
             sessionPin = "482910",
             isGlobalTunnelActive = true,
             globalTunnelUrl = "https://hearth-server-8f92ab.trycloudflare.com",
+            isConnecting = false,
             onToggleServer = {},
             onToggleGlobalTunnel = {}
         )

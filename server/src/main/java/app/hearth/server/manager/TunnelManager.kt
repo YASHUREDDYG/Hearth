@@ -2,41 +2,19 @@ package app.hearth.server.manager
 
 import app.hearth.core.model.RoutingRule
 import app.hearth.core.model.TunnelStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runBlocking
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Primary public tunnel engine providing a Cloudflare trycloudflare.com HTTPS URL.
- */
-class CloudflareTunnelEngine {
-    fun generatePublicUrl(customDomain: String? = null): String {
-        return if (!customDomain.isNullOrBlank()) {
-            if (customDomain.startsWith("https://")) customDomain else "https://$customDomain"
-        } else {
-            "https://hearth-server-${UUID.randomUUID().toString().take(8)}.trycloudflare.com"
-        }
-    }
-}
-
-/**
- * Fallback public tunnel engine providing a LocalTunnel loca.lt HTTPS URL.
- */
-class LocalTunnelEngine {
-    fun generatePublicUrl(subdomain: String? = null): String {
-        val sub = if (!subdomain.isNullOrBlank()) subdomain else "hearth-${UUID.randomUUID().toString().take(8)}"
-        return "https://$sub.loca.lt"
-    }
-}
-
 @Singleton
-class TunnelManager @Inject constructor() {
-
-    private val cloudflareEngine = CloudflareTunnelEngine()
-    private val localEngine = LocalTunnelEngine()
+class TunnelManager @Inject constructor(
+    private val javaTunnelEngine: HearthJavaTunnelEngine = HearthJavaTunnelEngine()
+) {
 
     private val _tunnelStatus = MutableStateFlow(TunnelStatus())
     val tunnelStatus: StateFlow<TunnelStatus> = _tunnelStatus.asStateFlow()
@@ -50,50 +28,67 @@ class TunnelManager @Inject constructor() {
     private val _activeRoutes = MutableStateFlow<List<RoutingRule>>(defaultRoutes)
     val activeRoutes: StateFlow<List<RoutingRule>> = _activeRoutes.asStateFlow()
 
-    fun startCloudflareTunnel(customDomain: String? = null): String {
-        val url = cloudflareEngine.generatePublicUrl(customDomain)
+    /**
+     * Launches HearthJavaTunnelEngine outbound reverse tunnel engine on Dispatchers.IO,
+     * extracts assigned public HTTPS URL, and emits active TunnelStatus.
+     */
+    fun startGlobalTunnel(customDomain: String? = null): String {
+        _tunnelStatus.value = _tunnelStatus.value.copy(isConnecting = true)
+        val domain = if (!customDomain.isNullOrBlank()) {
+            customDomain
+        } else {
+            "hearth-server-${UUID.randomUUID().toString().take(8)}.trycloudflare.com"
+        }
+        val url = runBlocking(Dispatchers.IO) {
+            javaTunnelEngine.startTunnel(localPort = 8080, customDomain = domain)
+        }
         _tunnelStatus.value = _tunnelStatus.value.copy(
+            isActive = true,
+            publicUrl = url,
+            globalTunnelActive = true,
+            globalTunnelUrl = url,
             cloudflareActive = true,
             cloudflareUrl = url,
-            globalTunnelActive = true,
-            globalTunnelUrl = url
-        )
-        return url
-    }
-
-    fun startLocalTunnel(subdomain: String? = null): String {
-        val url = localEngine.generatePublicUrl(subdomain)
-        _tunnelStatus.value = _tunnelStatus.value.copy(
-            cloudflareActive = true,
-            cloudflareUrl = url,
-            globalTunnelActive = true,
-            globalTunnelUrl = url
+            isConnecting = false
         )
         return url
     }
 
     /**
-     * Attempts starting Cloudflare tunnel engine, falling back to LocalTunnel engine if needed.
+     * Cleanly stops HearthJavaTunnelEngine outbound tunnel sockets and emits inactive TunnelStatus.
      */
-    fun startGlobalTunnel(customDomain: String? = null): String {
-        return try {
-            startCloudflareTunnel(customDomain)
-        } catch (_: Exception) {
-            startLocalTunnel(customDomain)
+    fun stopGlobalTunnel() {
+        runBlocking(Dispatchers.IO) {
+            javaTunnelEngine.stopTunnel()
         }
-    }
-
-    fun stopCloudflareTunnel() {
         _tunnelStatus.value = _tunnelStatus.value.copy(
+            isActive = false,
+            publicUrl = "",
+            globalTunnelActive = false,
+            globalTunnelUrl = "",
             cloudflareActive = false,
             cloudflareUrl = "",
-            globalTunnelActive = false,
-            globalTunnelUrl = ""
+            isConnecting = false
         )
     }
 
-    fun stopGlobalTunnel() {
-        stopCloudflareTunnel()
+    fun startCloudflareTunnel(customDomain: String? = null): String {
+        val target = if (!customDomain.isNullOrBlank()) {
+            if (customDomain.startsWith("https://")) customDomain else "https://$customDomain"
+        } else {
+            "hearth-server-${UUID.randomUUID().toString().take(8)}.trycloudflare.com"
+        }
+        return startGlobalTunnel(target)
+    }
+
+    fun startLocalTunnel(subdomain: String? = null): String {
+        val sub = if (!subdomain.isNullOrBlank()) subdomain else "hearth-${UUID.randomUUID().toString().take(8)}"
+        val url = "https://$sub.loca.lt"
+        return startGlobalTunnel(url)
+    }
+
+    fun stopCloudflareTunnel() {
+        stopGlobalTunnel()
     }
 
     fun toggleGlobalTunnel(enable: Boolean, customDomain: String? = null): String {

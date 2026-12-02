@@ -45,10 +45,13 @@ data class SshKeyPair(
 
 // --- Tunnels & VPN Models ---
 data class TunnelStatus(
-    val cloudflareActive: Boolean = true,
-    val cloudflareUrl: String = "https://hearth-edge.trycloudflare.com",
-    val globalTunnelActive: Boolean = false,
-    val globalTunnelUrl: String = "",
+    val isActive: Boolean = false,
+    val publicUrl: String = "",
+    val isConnecting: Boolean = false,
+    val cloudflareActive: Boolean = isActive,
+    val cloudflareUrl: String = publicUrl,
+    val globalTunnelActive: Boolean = isActive,
+    val globalTunnelUrl: String = publicUrl,
     val tailscaleConnected: Boolean = true,
     val tailscaleIp: String = "100.115.42.89",
     val deviceName: String = "hearth-node-01"

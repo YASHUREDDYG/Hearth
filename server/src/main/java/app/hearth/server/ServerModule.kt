@@ -7,6 +7,7 @@ import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.db.HearthDatabaseManager
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
+import app.hearth.server.manager.HearthJavaTunnelEngine
 import app.hearth.server.manager.ProotAlpineManager
 import app.hearth.server.manager.RoutineEngine
 import app.hearth.server.manager.SnapshotManager
@@ -52,7 +53,13 @@ object ServerModule {
 
     @Provides
     @Singleton
-    fun provideTunnelManager(): TunnelManager = TunnelManager()
+    fun provideHearthJavaTunnelEngine(): HearthJavaTunnelEngine = HearthJavaTunnelEngine()
+
+    @Provides
+    @Singleton
+    fun provideTunnelManager(
+        javaTunnelEngine: HearthJavaTunnelEngine
+    ): TunnelManager = TunnelManager(javaTunnelEngine)
 
     @Provides
     @Singleton

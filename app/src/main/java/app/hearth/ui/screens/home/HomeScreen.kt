@@ -56,8 +56,9 @@ fun HomeScreen(
         isServerRunning = viewModel.isServerRunning,
         sessionPin = viewModel.sessionPin,
         port = viewModel.port,
-        isGlobalTunnelActive = tunnelStatus.globalTunnelActive || tunnelStatus.cloudflareActive,
-        globalTunnelUrl = if (tunnelStatus.globalTunnelUrl.isNotBlank()) tunnelStatus.globalTunnelUrl else tunnelStatus.cloudflareUrl,
+        isGlobalTunnelActive = tunnelStatus.globalTunnelActive || tunnelStatus.cloudflareActive || tunnelStatus.isActive,
+        globalTunnelUrl = if (tunnelStatus.publicUrl.isNotBlank()) tunnelStatus.publicUrl else if (tunnelStatus.globalTunnelUrl.isNotBlank()) tunnelStatus.globalTunnelUrl else tunnelStatus.cloudflareUrl,
+        isConnecting = tunnelStatus.isConnecting,
         templates = templates,
         snapshots = snapshots,
         isRooted = isRooted,
@@ -79,6 +80,7 @@ fun HomeScreenContent(
     port: Int = 8080,
     isGlobalTunnelActive: Boolean = false,
     globalTunnelUrl: String = "",
+    isConnecting: Boolean = false,
     templates: List<AppTemplate>,
     snapshots: List<Snapshot>,
     isRooted: Boolean = false,
@@ -162,6 +164,7 @@ fun HomeScreenContent(
                     onToggleServer = onToggleServer,
                     isGlobalTunnelActive = isGlobalTunnelActive,
                     globalTunnelUrl = globalTunnelUrl,
+                    isConnecting = isConnecting,
                     onToggleGlobalTunnel = onToggleGlobalTunnel
                 )
             }
