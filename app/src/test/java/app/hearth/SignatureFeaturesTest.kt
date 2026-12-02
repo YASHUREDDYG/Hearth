@@ -462,8 +462,8 @@ class SignatureFeaturesTest {
         val ip = hardwareTelemetryManager.getDeviceIpAddress()
         assertNotNull(ip)
         assertTrue(ip.isNotEmpty())
-        // Should resolve to private IPv4 address or 127.0.0.1 loopback fallback
-        assertTrue(ip == "127.0.0.1" || ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))
+        // Should resolve to private IPv4 address, 127.0.0.1 loopback fallback, or disconnected status
+        assertTrue(ip == "127.0.0.1" || ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.") || ip.contains("Disconnected"))
     }
 
     // 16. SERVER SERVICE INTENT & LOCKING CONSTANTS TESTS

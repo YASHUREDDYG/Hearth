@@ -143,8 +143,13 @@ fun HearthApp() {
                                         .clip(CircleShape)
                                         .background(if (homeVm?.isServerRunning == true) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
                                 )
+                                val displayIp = if (telemetry.deviceIp.contains("Disconnected")) {
+                                    telemetry.deviceIp
+                                } else {
+                                    "http://${telemetry.deviceIp}:8080"
+                                }
                                 Text(
-                                    text = "http://${telemetry.deviceIp}:8080",
+                                    text = displayIp,
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

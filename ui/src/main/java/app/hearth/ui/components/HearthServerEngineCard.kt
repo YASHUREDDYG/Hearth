@@ -36,7 +36,11 @@ fun HearthServerEngineCard(
     val context = LocalContext.current
     val haptics = rememberHearthHaptics()
 
-    val liveUrl = "http://$deviceIp:$port"
+    val liveUrl = if (deviceIp.contains("Disconnected")) {
+        deviceIp
+    } else {
+        "http://$deviceIp:$port"
+    }
     val sageGreen = Color(0xFF2E7D32)
     val clayRed = Color(0xFFC96442)
 

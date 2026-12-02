@@ -192,6 +192,7 @@ class HardwareTelemetryManager @Inject constructor(
     }
 
     private fun discoverDeviceIp(): String {
+        val disconnectedMsg = "Wi-Fi Disconnected - Connect to Wi-Fi or turn on Hotspot to share server"
         try {
             val interfaces = try {
                 NetworkInterface.getNetworkInterfaces()
@@ -201,6 +202,7 @@ class HardwareTelemetryManager @Inject constructor(
 
             if (interfaces != null) {
                 var bestWlanIp: String? = null
+                var bestApIp: String? = null
                 var bestEthIp: String? = null
                 var bestRndisIp: String? = null
                 var bestOtherIp: String? = null
@@ -226,6 +228,7 @@ class HardwareTelemetryManager @Inject constructor(
                             val hostAddress = try { addr.hostAddress } catch (e: Throwable) { null }
                             if (!hostAddress.isNullOrEmpty() && isValidPrivateIp(hostAddress)) {
                                 when {
+                                    (name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap") || name.startsWith("tether")) && bestApIp == null -> bestApIp = hostAddress
                                     name.startsWith("wlan") && bestWlanIp == null -> bestWlanIp = hostAddress
                                     name.startsWith("eth") && bestEthIp == null -> bestEthIp = hostAddress
                                     (name.startsWith("rndis") || name.startsWith("usb")) && bestRndisIp == null -> bestRndisIp = hostAddress
@@ -236,7 +239,7 @@ class HardwareTelemetryManager @Inject constructor(
                     }
                 }
 
-                val prioritizedIp = bestWlanIp ?: bestEthIp ?: bestRndisIp ?: bestOtherIp
+                val prioritizedIp = bestWlanIp ?: bestApIp ?: bestEthIp ?: bestRndisIp ?: bestOtherIp
                 if (prioritizedIp != null) {
                     return prioritizedIp
                 }
@@ -251,7 +254,7 @@ class HardwareTelemetryManager @Inject constructor(
             return wifiIp
         }
 
-        return "127.0.0.1"
+        return disconnectedMsg
     }
 
     private fun isIgnoredInterface(name: String): Boolean {

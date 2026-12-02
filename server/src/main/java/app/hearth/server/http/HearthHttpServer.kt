@@ -10,18 +10,20 @@ import app.hearth.server.manager.SshSftpServerManager
 import app.hearth.server.manager.TunnelManager
 import app.hearth.server.manager.WebDeployManager
 import app.hearth.server.shell.RealShellEngine
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpHandler
-import com.sun.net.httpserver.HttpServer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.security.SecureRandom
+import java.util.Locale
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,7 +41,14 @@ class HearthHttpServer @Inject constructor(
     private val rootShellManager: RootShellManager,
     val databaseManager: HearthDatabaseManager
 ) {
-    private var httpServer: HttpServer? = null
+    @Volatile
+    private var serverSocket: ServerSocket? = null
+
+    @Volatile
+    private var executor: ExecutorService? = null
+
+    @Volatile
+    private var acceptorThread: Thread? = null
 
     @Volatile
     var sessionToken: String = generateSecureToken()
@@ -86,51 +95,48 @@ class HearthHttpServer @Inject constructor(
         }
 
         val portsToTry = if (isRooted) listOf(80, 8080, 8081, 8888) else listOf(8080, 8081, 8888)
-        val boundServer = bindServerPort(portsToTry) ?: run {
+        val bound = bindServerSocket(portsToTry)
+        if (bound == null) {
             isRunning = false
             return false
         }
 
-        try {
-            this.port = if (isRooted) 80 else boundServer.second
-            val server = boundServer.first
-            server.executor = Executors.newFixedThreadPool(16)
+        val (boundSocket, boundPort) = bound
+        this.serverSocket = boundSocket
+        this.port = boundPort
+        val threadPool = Executors.newFixedThreadPool(16)
+        this.executor = threadPool
+        this.isRunning = true
 
-            // API Handlers
-            server.createContext("/api/login", HttpHandler { exchange: HttpExchange -> handleLogin(exchange) })
-            server.createContext("/api/status", AuthHandler { exchange -> handleStatus(exchange) })
-            server.createContext("/api/terminal/exec", AuthHandler { exchange -> handleTerminalExec(exchange) })
-            server.createContext("/api/spaces", AuthHandler { exchange -> handleSpaces(exchange) })
-            server.createContext("/api/ai/chat", AuthHandler { exchange -> handleAiChat(exchange) })
-            server.createContext("/api/db", AuthHandler { exchange -> handleDb(exchange) })
-
-            // Static Dashboard Asset Handler
-            server.createContext("/", StaticAssetHandler())
-
-            server.start()
-            httpServer = server
-            isRunning = true
-            return true
-        } catch (e: Exception) {
-            e.printStackTrace()
-            try {
-                boundServer.first.stop(0)
-            } catch (_: Exception) {}
-            isRunning = false
-            return false
+        val thread = Thread {
+            while (isRunning && !boundSocket.isClosed) {
+                try {
+                    val clientSocket = boundSocket.accept()
+                    threadPool.execute {
+                        handleClientSocket(clientSocket)
+                    }
+                } catch (_: Exception) {
+                    if (!isRunning || boundSocket.isClosed) break
+                }
+            }
+        }.apply {
+            isDaemon = true
+            name = "HearthServerSocketAcceptor"
+            start()
         }
+        this.acceptorThread = thread
+
+        return true
     }
 
-    private fun bindServerPort(ports: List<Int>): Pair<HttpServer, Int>? {
+    private fun bindServerSocket(ports: List<Int>): Pair<ServerSocket, Int>? {
         for (p in ports) {
             try {
-                val server = HttpServer.create(InetSocketAddress("0.0.0.0", p), 0)
-                return Pair(server, p)
-            } catch (e: java.net.BindException) {
-                continue
-            } catch (e: java.io.IOException) {
-                continue
-            } catch (e: Exception) {
+                val ss = ServerSocket()
+                ss.reuseAddress = true
+                ss.bind(InetSocketAddress("0.0.0.0", p))
+                return Pair(ss, p)
+            } catch (_: Exception) {
                 continue
             }
         }
@@ -146,111 +152,183 @@ class HearthHttpServer @Inject constructor(
                     } catch (_: Exception) {}
                 }
             }
-            httpServer?.stop(0)
-            httpServer = null
             isRunning = false
+
+            try {
+                serverSocket?.close()
+            } catch (_: Exception) {}
+            serverSocket = null
+
+            try {
+                executor?.shutdownNow()
+            } catch (_: Exception) {}
+            executor = null
+
+            acceptorThread = null
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    private inner class AuthHandler(private val delegate: (HttpExchange) -> Unit) : HttpHandler {
-        override fun handle(exchange: HttpExchange) {
-            if (exchange.requestMethod.equals("OPTIONS", ignoreCase = true)) {
-                sendCorsOptionsResponse(exchange)
-                return
+    private fun handleClientSocket(socket: Socket) {
+        try {
+            socket.soTimeout = 10000
+            val input = socket.getInputStream()
+            val output = socket.getOutputStream()
+
+            val request = parseHttpRequest(input)
+            if (request != null) {
+                val response = routeRequest(request)
+                sendHttpResponse(output, response)
             }
-
-            val authHeader = exchange.requestHeaders.getFirst("X-Hearth-Auth")
-            val authParam = getQueryParam(exchange.requestURI.query, "token")
-
-            val isValidToken = (authHeader == sessionToken || authHeader == sessionPin ||
-                    authParam == sessionToken || authParam == sessionPin)
-
-            if (!isValidToken) {
-                val errorJson = """{"error": "Unauthorized", "message": "Missing or invalid X-Hearth-Auth session token"}"""
-                sendJsonResponse(exchange, 401, errorJson)
-                return
-            }
-
-            delegate(exchange)
-        }
-    }
-
-    private inner class StaticAssetHandler : HttpHandler {
-        override fun handle(exchange: HttpExchange) {
-            if (exchange.requestMethod.equals("OPTIONS", ignoreCase = true)) {
-                sendCorsOptionsResponse(exchange)
-                return
-            }
-
-            if (exchange.requestMethod != "GET" && exchange.requestMethod != "HEAD") {
-                sendJsonResponse(exchange, 405, """{"error":"Method Not Allowed"}""")
-                return
-            }
-
-            val path = exchange.requestURI.path.removePrefix("/dashboard").removePrefix("/")
-            val assetPath = when {
-                path.isEmpty() || path == "index.html" -> "dashboard/index.html"
-                path == "styles.css" -> "dashboard/styles.css"
-                path == "app.js" -> "dashboard/app.js"
-                else -> "dashboard/$path"
-            }
-
-            val mimeType = when {
-                assetPath.endsWith(".html") -> "text/html; charset=utf-8"
-                assetPath.endsWith(".css") -> "text/css; charset=utf-8"
-                assetPath.endsWith(".js") -> "application/javascript; charset=utf-8"
-                assetPath.endsWith(".json") -> "application/json"
-                assetPath.endsWith(".png") -> "image/png"
-                assetPath.endsWith(".jpg") || assetPath.endsWith(".jpeg") -> "image/jpeg"
-                assetPath.endsWith(".svg") -> "image/svg+xml"
-                else -> "text/plain"
-            }
-
+        } catch (_: Exception) {
+        } finally {
             try {
-                val bytes = context.assets.open(assetPath).use { it.readBytes() }
-                applyCorsAndKeepAliveHeaders(exchange)
-                exchange.responseHeaders.set("Content-Type", mimeType)
-                exchange.sendResponseHeaders(200, bytes.size.toLong())
-                exchange.responseBody.use { it.write(bytes) }
-            } catch (e: Exception) {
-                val fallbackHtml = "dashboard/index.html"
-                try {
-                    val bytes = context.assets.open(fallbackHtml).use { it.readBytes() }
-                    applyCorsAndKeepAliveHeaders(exchange)
-                    exchange.responseHeaders.set("Content-Type", "text/html; charset=utf-8")
-                    exchange.sendResponseHeaders(200, bytes.size.toLong())
-                    exchange.responseBody.use { it.write(bytes) }
-                } catch (e2: Exception) {
-                    val notFoundMsg = "404 Not Found"
-                    applyCorsAndKeepAliveHeaders(exchange)
-                    exchange.sendResponseHeaders(404, notFoundMsg.length.toLong())
-                    exchange.responseBody.use { it.write(notFoundMsg.toByteArray()) }
-                }
-            }
+                socket.close()
+            } catch (_: Exception) {}
         }
     }
 
-    private fun handleLogin(exchange: HttpExchange) {
-        if (exchange.requestMethod.equals("OPTIONS", ignoreCase = true)) {
-            sendCorsOptionsResponse(exchange)
-            return
+    private data class HttpRequest(
+        val method: String,
+        val path: String,
+        val query: String?,
+        val headers: Map<String, String>,
+        val body: String
+    )
+
+    private data class HttpResponse(
+        val statusCode: Int,
+        val statusText: String,
+        val contentType: String,
+        val bodyBytes: ByteArray
+    )
+
+    private fun parseHttpRequest(input: InputStream): HttpRequest? {
+        val headerBaos = ByteArrayOutputStream()
+        var b: Int
+        while (true) {
+            b = input.read()
+            if (b == -1) break
+            headerBaos.write(b)
+            val arr = headerBaos.toByteArray()
+            val len = arr.size
+            if (len >= 4 && arr[len - 4] == 13.toByte() && arr[len - 3] == 10.toByte() &&
+                arr[len - 2] == 13.toByte() && arr[len - 1] == 10.toByte()) {
+                break
+            }
+            if (len >= 2 && arr[len - 2] == 10.toByte() && arr[len - 1] == 10.toByte()) {
+                break
+            }
+            if (len > 16384) return null
         }
 
-        if (exchange.requestMethod != "POST" && exchange.requestMethod != "GET") {
-            sendJsonResponse(exchange, 405, """{"error":"Method Not Allowed"}""")
-            return
+        val headerText = headerBaos.toString("UTF-8")
+        val lines = headerText.split("\r\n").flatMap { it.split("\n") }.filter { it.isNotBlank() }
+        if (lines.isEmpty()) return null
+
+        val requestLine = lines[0]
+        val parts = requestLine.split(" ")
+        if (parts.size < 2) return null
+
+        val method = parts[0].uppercase(Locale.US)
+        val fullUri = parts[1]
+
+        val headers = mutableMapOf<String, String>()
+        for (i in 1 until lines.size) {
+            val line = lines[i]
+            val idx = line.indexOf(':')
+            if (idx > 0) {
+                val key = line.substring(0, idx).trim().lowercase(Locale.US)
+                val valStr = line.substring(idx + 1).trim()
+                headers[key] = valStr
+            }
         }
 
-        val requestBody = readRequestBody(exchange)
-        val pinInput = parseJsonStringField(requestBody, "pin")
-            ?: getQueryParam(exchange.requestURI.query, "pin")
-            ?: requestBody.trim()
+        val contentLength = headers["content-length"]?.toIntOrNull() ?: 0
+        val bodyBytes = if (contentLength > 0) {
+            val buf = ByteArray(contentLength)
+            var totalRead = 0
+            while (totalRead < contentLength) {
+                val read = input.read(buf, totalRead, contentLength - totalRead)
+                if (read == -1) break
+                totalRead += read
+            }
+            buf.copyOf(totalRead)
+        } else {
+            ByteArray(0)
+        }
+
+        val uriParts = fullUri.split("?", limit = 2)
+        val path = uriParts[0]
+        val query = if (uriParts.size > 1) uriParts[1] else null
+
+        return HttpRequest(
+            method = method,
+            path = path,
+            query = query,
+            headers = headers,
+            body = String(bodyBytes, Charsets.UTF_8)
+        )
+    }
+
+    private fun routeRequest(request: HttpRequest): HttpResponse {
+        if (request.method == "OPTIONS") {
+            return HttpResponse(
+                statusCode = 204,
+                statusText = "No Content",
+                contentType = "text/plain",
+                bodyBytes = ByteArray(0)
+            )
+        }
+
+        val path = request.path
+        if (path.startsWith("/api/")) {
+            return handleApiRequest(request)
+        }
+
+        return handleStaticAssetRequest(request)
+    }
+
+    private fun handleApiRequest(request: HttpRequest): HttpResponse {
+        val path = request.path
+
+        if (path == "/api/login" || path == "/api/login/") {
+            return handleLogin(request)
+        }
+
+        val authHeader = request.headers["x-hearth-auth"]
+        val authParam = getQueryParam(request.query, "token")
+        val isValidToken = (authHeader == sessionToken || authHeader == sessionPin ||
+                authParam == sessionToken || authParam == sessionPin)
+
+        if (!isValidToken) {
+            val json = """{"error": "Unauthorized", "message": "Missing or invalid X-Hearth-Auth session token"}"""
+            return jsonResponse(401, "Unauthorized", json)
+        }
+
+        return when {
+            path == "/api/status" || path == "/api/status/" -> handleStatus(request)
+            path == "/api/terminal/exec" || path == "/api/terminal/exec/" -> handleTerminalExec(request)
+            path == "/api/spaces" || path == "/api/spaces/" -> handleSpaces(request)
+            path == "/api/ai/chat" || path == "/api/ai/chat/" -> handleAiChat(request)
+            path.startsWith("/api/db") -> handleDb(request)
+            else -> jsonResponse(404, "Not Found", """{"error":"Endpoint not found"}""")
+        }
+    }
+
+    private fun handleLogin(request: HttpRequest): HttpResponse {
+        if (request.method != "POST" && request.method != "GET") {
+            return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
+        }
+
+        val pinInput = parseJsonStringField(request.body, "pin")
+            ?: getQueryParam(request.query, "pin")
+            ?: request.body.trim()
 
         val isValid = (pinInput == sessionPin || pinInput == sessionToken)
 
-        if (isValid) {
+        return if (isValid) {
             val json = """
                 {
                     "success": true,
@@ -259,19 +337,19 @@ class HearthHttpServer @Inject constructor(
                     "message": "Authenticated successfully"
                 }
             """.trimIndent()
-            sendJsonResponse(exchange, 200, json)
+            jsonResponse(200, "OK", json)
         } else {
-            val errorJson = """
+            val json = """
                 {
                     "success": false,
                     "error": "Invalid 6-digit session PIN"
                 }
             """.trimIndent()
-            sendJsonResponse(exchange, 401, errorJson)
+            jsonResponse(401, "Unauthorized", json)
         }
     }
 
-    private fun handleStatus(exchange: HttpExchange) {
+    private fun handleStatus(request: HttpRequest): HttpResponse {
         val telemetry = telemetryManager.getLatestTelemetry()
         val json = """
             {
@@ -288,41 +366,37 @@ class HearthHttpServer @Inject constructor(
                 "sessionPin": "$sessionPin"
             }
         """.trimIndent()
-        sendJsonResponse(exchange, 200, json)
+        return jsonResponse(200, "OK", json)
     }
 
-    private fun handleTerminalExec(exchange: HttpExchange) {
-        if (exchange.requestMethod != "POST") {
-            sendJsonResponse(exchange, 405, """{"error":"Method Not Allowed"}""")
-            return
+    private fun handleTerminalExec(request: HttpRequest): HttpResponse {
+        if (request.method != "POST") {
+            return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
         }
 
-        val requestBody = readRequestBody(exchange)
-        val command = parseJsonStringField(requestBody, "command") ?: requestBody.trim()
+        val command = parseJsonStringField(request.body, "command") ?: request.body.trim()
 
         if (command.isEmpty()) {
-            sendJsonResponse(exchange, 400, """{"error":"Command cannot be empty"}""")
-            return
+            return jsonResponse(400, "Bad Request", """{"error":"Command cannot be empty"}""")
         }
 
         val result = runBlocking(Dispatchers.IO) {
             shellEngine.executeCommand(command)
         }
 
-        val escapedOutput = escapeJson(result.output)
         val json = """
             {
                 "command": "${escapeJson(result.command)}",
                 "exitCode": ${result.exitCode},
                 "stdout": "${escapeJson(result.stdout)}",
                 "stderr": "${escapeJson(result.stderr)}",
-                "output": "$escapedOutput"
+                "output": "${escapeJson(result.output)}"
             }
         """.trimIndent()
-        sendJsonResponse(exchange, 200, json)
+        return jsonResponse(200, "OK", json)
     }
 
-    private fun handleSpaces(exchange: HttpExchange) {
+    private fun handleSpaces(request: HttpRequest): HttpResponse {
         val alpineStatus = alpineManager.alpineStatus.value
         val sshStatus = sshManager.sshStatus.value
         val tunnelStatus = tunnelManager.tunnelStatus.value
@@ -361,23 +435,20 @@ class HearthHttpServer @Inject constructor(
                 ]
             }
         """.trimIndent()
-        sendJsonResponse(exchange, 200, json)
+        return jsonResponse(200, "OK", json)
     }
 
-    private fun handleAiChat(exchange: HttpExchange) {
-        if (exchange.requestMethod != "POST") {
-            sendJsonResponse(exchange, 405, """{"error":"Method Not Allowed"}""")
-            return
+    private fun handleAiChat(request: HttpRequest): HttpResponse {
+        if (request.method != "POST") {
+            return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
         }
 
-        val requestBody = readRequestBody(exchange)
-        val prompt = parseJsonStringField(requestBody, "prompt")
-            ?: parseJsonStringField(requestBody, "message")
-            ?: requestBody.trim()
+        val prompt = parseJsonStringField(request.body, "prompt")
+            ?: parseJsonStringField(request.body, "message")
+            ?: request.body.trim()
 
         if (prompt.isEmpty()) {
-            sendJsonResponse(exchange, 400, """{"error":"Prompt cannot be empty"}""")
-            return
+            return jsonResponse(400, "Bad Request", """{"error":"Prompt cannot be empty"}""")
         }
 
         val responseText = runBlocking(Dispatchers.IO) {
@@ -395,15 +466,15 @@ class HearthHttpServer @Inject constructor(
                 "response": "${escapeJson(responseText)}"
             }
         """.trimIndent()
-        sendJsonResponse(exchange, 200, json)
+        return jsonResponse(200, "OK", json)
     }
 
-    private fun handleDb(exchange: HttpExchange) {
-        val rawPath = exchange.requestURI.path.removePrefix("/api/db").removePrefix("/")
+    private fun handleDb(request: HttpRequest): HttpResponse {
+        val rawPath = request.path.removePrefix("/api/db").removePrefix("/")
         val segments = if (rawPath.isEmpty()) emptyList() else rawPath.split("/")
-        val method = exchange.requestMethod.uppercase()
+        val method = request.method
 
-        when {
+        return when {
             segments.isEmpty() -> {
                 if (method == "GET") {
                     val collections = databaseManager.getCollections()
@@ -412,9 +483,9 @@ class HearthHttpServer @Inject constructor(
                         put("collections", JSONArray(collections))
                         put("totalDocuments", totalDocs)
                     }.toString()
-                    sendJsonResponse(exchange, 200, json)
+                    jsonResponse(200, "OK", json)
                 } else {
-                    sendJsonResponse(exchange, 405, """{"error":"Method Not Allowed"}""")
+                    jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
                 }
             }
             segments.size == 1 -> {
@@ -424,23 +495,22 @@ class HearthHttpServer @Inject constructor(
                         val docs = databaseManager.getCollection(collection)
                         val jsonArray = JSONArray()
                         docs.forEach { jsonArray.put(it) }
-                        sendJsonResponse(exchange, 200, jsonArray.toString())
+                        jsonResponse(200, "OK", jsonArray.toString())
                     }
                     "POST" -> {
-                        val body = readRequestBody(exchange)
-                        if (body.isBlank()) {
-                            sendJsonResponse(exchange, 400, """{"error":"Request body cannot be empty"}""")
-                            return
+                        if (request.body.isBlank()) {
+                            jsonResponse(400, "Bad Request", """{"error":"Request body cannot be empty"}""")
+                        } else {
+                            val docId = databaseManager.insertDocument(collection, request.body)
+                            val res = JSONObject().apply {
+                                put("success", true)
+                                put("id", docId)
+                                put("message", "Document inserted")
+                            }
+                            jsonResponse(201, "Created", res.toString())
                         }
-                        val docId = databaseManager.insertDocument(collection, body)
-                        val res = JSONObject().apply {
-                            put("success", true)
-                            put("id", docId)
-                            put("message", "Document inserted")
-                        }
-                        sendJsonResponse(exchange, 201, res.toString())
                     }
-                    else -> sendJsonResponse(exchange, 405, """{"error":"Method Not Allowed"}""")
+                    else -> jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
                 }
             }
             segments.size == 2 -> {
@@ -450,62 +520,105 @@ class HearthHttpServer @Inject constructor(
                     "GET" -> {
                         val doc = databaseManager.getDocument(collection, id)
                         if (doc != null) {
-                            sendJsonResponse(exchange, 200, doc.toString())
+                            jsonResponse(200, "OK", doc.toString())
                         } else {
-                            sendJsonResponse(exchange, 404, """{"error":"Document not found"}""")
+                            jsonResponse(404, "Not Found", """{"error":"Document not found"}""")
                         }
                     }
                     "PUT" -> {
-                        val body = readRequestBody(exchange)
-                        if (body.isBlank()) {
-                            sendJsonResponse(exchange, 400, """{"error":"Request body cannot be empty"}""")
-                            return
-                        }
-                        val updated = databaseManager.updateDocument(collection, id, body)
-                        if (updated) {
-                            sendJsonResponse(exchange, 200, """{"success":true,"message":"Document updated"}""")
+                        if (request.body.isBlank()) {
+                            jsonResponse(400, "Bad Request", """{"error":"Request body cannot be empty"}""")
                         } else {
-                            sendJsonResponse(exchange, 404, """{"error":"Document not found or update failed"}""")
+                            val updated = databaseManager.updateDocument(collection, id, request.body)
+                            if (updated) {
+                                jsonResponse(200, "OK", """{"success":true,"message":"Document updated"}""")
+                            } else {
+                                jsonResponse(404, "Not Found", """{"error":"Document not found or update failed"}""")
+                            }
                         }
                     }
                     "DELETE" -> {
                         val deleted = databaseManager.deleteDocument(collection, id)
                         if (deleted) {
-                            sendJsonResponse(exchange, 200, """{"success":true,"message":"Document deleted"}""")
+                            jsonResponse(200, "OK", """{"success":true,"message":"Document deleted"}""")
                         } else {
-                            sendJsonResponse(exchange, 404, """{"error":"Document not found"}""")
+                            jsonResponse(404, "Not Found", """{"error":"Document not found"}""")
                         }
                     }
-                    else -> sendJsonResponse(exchange, 405, """{"error":"Method Not Allowed"}""")
+                    else -> jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
                 }
             }
-            else -> sendJsonResponse(exchange, 404, """{"error":"Endpoint not found"}""")
+            else -> jsonResponse(404, "Not Found", """{"error":"Endpoint not found"}""")
         }
     }
 
-    private fun readRequestBody(exchange: HttpExchange): String {
-        return BufferedReader(InputStreamReader(exchange.requestBody, Charsets.UTF_8)).use { it.readText() }
+    private fun handleStaticAssetRequest(request: HttpRequest): HttpResponse {
+        if (request.method != "GET" && request.method != "HEAD") {
+            return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
+        }
+
+        val path = request.path.removePrefix("/dashboard").removePrefix("/")
+        val assetPath = when {
+            path.isEmpty() || path == "index.html" -> "dashboard/index.html"
+            path == "styles.css" -> "dashboard/styles.css"
+            path == "app.js" -> "dashboard/app.js"
+            else -> "dashboard/$path"
+        }
+
+        val mimeType = when {
+            assetPath.endsWith(".html") -> "text/html; charset=utf-8"
+            assetPath.endsWith(".css") -> "text/css; charset=utf-8"
+            assetPath.endsWith(".js") -> "application/javascript; charset=utf-8"
+            assetPath.endsWith(".json") -> "application/json"
+            assetPath.endsWith(".png") -> "image/png"
+            assetPath.endsWith(".jpg") || assetPath.endsWith(".jpeg") -> "image/jpeg"
+            assetPath.endsWith(".svg") -> "image/svg+xml"
+            else -> "text/plain"
+        }
+
+        return try {
+            val bytes = context.assets.open(assetPath).use { it.readBytes() }
+            HttpResponse(200, "OK", mimeType, bytes)
+        } catch (_: Exception) {
+            val fallbackHtml = "dashboard/index.html"
+            try {
+                val bytes = context.assets.open(fallbackHtml).use { it.readBytes() }
+                HttpResponse(200, "OK", "text/html; charset=utf-8", bytes)
+            } catch (_: Exception) {
+                val msg = "404 Not Found"
+                HttpResponse(404, "Not Found", "text/plain", msg.toByteArray(Charsets.UTF_8))
+            }
+        }
     }
 
-    private fun applyCorsAndKeepAliveHeaders(exchange: HttpExchange) {
-        exchange.responseHeaders.set("Access-Control-Allow-Origin", "*")
-        exchange.responseHeaders.set("Access-Control-Allow-Headers", "*")
-        exchange.responseHeaders.set("Access-Control-Allow-Methods", "*")
-        exchange.responseHeaders.set("Connection", "keep-alive")
+    private fun jsonResponse(statusCode: Int, statusText: String, json: String): HttpResponse {
+        return HttpResponse(
+            statusCode = statusCode,
+            statusText = statusText,
+            contentType = "application/json; charset=utf-8",
+            bodyBytes = json.toByteArray(Charsets.UTF_8)
+        )
     }
 
-    private fun sendJsonResponse(exchange: HttpExchange, statusCode: Int, json: String) {
-        val bytes = json.toByteArray(Charsets.UTF_8)
-        applyCorsAndKeepAliveHeaders(exchange)
-        exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
-        exchange.sendResponseHeaders(statusCode, bytes.size.toLong())
-        exchange.responseBody.use { it.write(bytes) }
-    }
+    private fun sendHttpResponse(output: OutputStream, response: HttpResponse) {
+        val sb = StringBuilder()
+        sb.append("HTTP/1.1 ").append(response.statusCode).append(" ").append(response.statusText).append("\r\n")
+        sb.append("Access-Control-Allow-Origin: *\r\n")
+        sb.append("Access-Control-Allow-Headers: *\r\n")
+        sb.append("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n")
+        sb.append("Access-Control-Max-Age: 86400\r\n")
+        sb.append("Connection: close\r\n")
+        if (response.contentType.isNotEmpty()) {
+            sb.append("Content-Type: ").append(response.contentType).append("\r\n")
+        }
+        sb.append("Content-Length: ").append(response.bodyBytes.size).append("\r\n")
+        sb.append("\r\n")
 
-    private fun sendCorsOptionsResponse(exchange: HttpExchange) {
-        applyCorsAndKeepAliveHeaders(exchange)
-        exchange.responseHeaders.set("Access-Control-Max-Age", "86400")
-        exchange.sendResponseHeaders(204, -1)
+        output.write(sb.toString().toByteArray(Charsets.UTF_8))
+        if (response.bodyBytes.isNotEmpty()) {
+            output.write(response.bodyBytes)
+        }
+        output.flush()
     }
 
     private fun getQueryParam(query: String?, paramName: String): String? {

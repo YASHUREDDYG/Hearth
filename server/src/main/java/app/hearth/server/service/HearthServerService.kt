@@ -114,9 +114,10 @@ class HearthServerService : Service() {
                     setReferenceCounted(false)
                     acquire()
                 }
+                android.util.Log.d("HearthServerService", "Acquired PowerManager PARTIAL_WAKE_LOCK")
             }
         } catch (e: Throwable) {
-            e.printStackTrace()
+            android.util.Log.e("HearthServerService", "Failed to acquire PARTIAL_WAKE_LOCK", e)
         }
 
         try {
@@ -130,9 +131,10 @@ class HearthServerService : Service() {
                     setReferenceCounted(false)
                     acquire()
                 }
+                android.util.Log.d("HearthServerService", "Acquired WifiManager WIFI_MODE_FULL_HIGH_PERF wifiLock")
             }
         } catch (e: Throwable) {
-            e.printStackTrace()
+            android.util.Log.e("HearthServerService", "Failed to acquire WifiLock", e)
         }
     }
 
@@ -140,6 +142,7 @@ class HearthServerService : Service() {
         try {
             if (wakeLock?.isHeld == true) {
                 wakeLock?.release()
+                android.util.Log.d("HearthServerService", "Released PowerManager PARTIAL_WAKE_LOCK")
             }
         } catch (e: Throwable) {
             e.printStackTrace()
@@ -150,6 +153,7 @@ class HearthServerService : Service() {
         try {
             if (wifiLock?.isHeld == true) {
                 wifiLock?.release()
+                android.util.Log.d("HearthServerService", "Released WifiManager WifiLock")
             }
         } catch (e: Throwable) {
             e.printStackTrace()
@@ -216,11 +220,14 @@ class HearthServerService : Service() {
     private fun createNotification(): Notification {
         return try {
             val telemetry = telemetryManager.getLatestTelemetry()
-            val ipUrl = "http://${telemetry.deviceIp}:${httpServer.port}"
             val tempStr = "%.1f°C".format(telemetry.temperatureCelsius)
             val pinStr = httpServer.sessionPin
 
-            val contentText = "IP: $ipUrl | Temp: $tempStr | PIN: $pinStr"
+            val contentText = if (telemetry.deviceIp.contains("Disconnected")) {
+                "${telemetry.deviceIp} | PIN: $pinStr"
+            } else {
+                "IP: http://${telemetry.deviceIp}:${httpServer.port} | Temp: $tempStr | PIN: $pinStr"
+            }
 
             val stopIntent = Intent(this, HearthServerService::class.java).apply {
                 action = ACTION_STOP
