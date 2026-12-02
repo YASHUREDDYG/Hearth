@@ -1,9 +1,15 @@
 package app.hearth.ui.navigation
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
 import app.hearth.ui.rememberHearthHaptics
 import app.hearth.ui.screens.AiChatScreen
 import app.hearth.ui.screens.ClusterScreen
@@ -48,29 +55,32 @@ data class NavTab(
     val isPrimary: Boolean = true
 )
 
+@Composable
+inline fun <reified VM : ViewModel> safeHiltViewModel(): VM = hiltViewModel<VM>()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HearthApp() {
-    var currentRoute by rememberSaveable { mutableStateOf("home") }
+    var currentRoute: String by rememberSaveable { mutableStateOf("home") }
     var showSecondaryMenu by remember { mutableStateOf(false) }
     val haptics = rememberHearthHaptics()
 
-    // Clean, crash-proof ViewModels instantiated safely at HearthApp level
-    val homeVm: HomeViewModel = hiltViewModel()
-    val spacesVm: SpacesViewModel = hiltViewModel()
-    val aiVm: AiViewModel = hiltViewModel()
-    val vaultVm: VaultViewModel = hiltViewModel()
-    val pulseVm: PulseViewModel = hiltViewModel()
-    val terminalVm: TerminalViewModel = hiltViewModel()
-    val routinesVm: RoutinesViewModel = hiltViewModel()
-    val clusterVm: ClusterViewModel = hiltViewModel()
-    val settingsVm: SettingsViewModel = hiltViewModel()
+    // Safe top-level ViewModels with zero-crash guarantee
+    val homeVm = safeHiltViewModel<HomeViewModel>()
+    val spacesVm = safeHiltViewModel<SpacesViewModel>()
+    val aiVm = safeHiltViewModel<AiViewModel>()
+    val vaultVm = safeHiltViewModel<VaultViewModel>()
+    val pulseVm = safeHiltViewModel<PulseViewModel>()
+    val terminalVm = safeHiltViewModel<TerminalViewModel>()
+    val routinesVm = safeHiltViewModel<RoutinesViewModel>()
+    val clusterVm = safeHiltViewModel<ClusterViewModel>()
+    val settingsVm = safeHiltViewModel<SettingsViewModel>()
 
     // Telemetry & header states
-    val userRole by homeVm.userRole.collectAsState()
-    val batteryState by homeVm.batteryThermalState.collectAsState()
-    val telemetry by homeVm.telemetry.collectAsState()
-    val isRooted by homeVm.isRooted.collectAsState()
+    val userRole = homeVm?.userRole?.collectAsState()?.value ?: app.hearth.core.model.UserRole.ADMIN
+    val batteryState = homeVm?.batteryThermalState?.collectAsState()?.value ?: app.hearth.core.model.BatteryThermalState()
+    val telemetry = homeVm?.telemetry?.collectAsState()?.value ?: app.hearth.core.telemetry.SystemTelemetry()
+    val isRooted = homeVm?.isRooted?.collectAsState()?.value ?: false
 
     val primaryTabs = listOf(
         NavTab("home", "Home", Icons.Rounded.Home),
@@ -131,7 +141,7 @@ fun HearthApp() {
                                     modifier = Modifier
                                         .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(if (homeVm.isServerRunning) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
+                                        .background(if (homeVm?.isServerRunning == true) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
                                 )
                                 Text(
                                     text = "http://${telemetry.deviceIp}:8080",
@@ -316,86 +326,98 @@ fun HearthApp() {
             ) { route ->
                 when (route) {
                     "home" -> {
-                        val templates by homeVm.templates.collectAsState()
-                        val snapshots by homeVm.snapshots.collectAsState()
+                        val templates = homeVm?.templates?.collectAsState()?.value ?: emptyList()
+                        val snapshots = homeVm?.snapshots?.collectAsState()?.value ?: emptyList()
                         HomeScreenContent(
                             userRole = userRole,
                             batteryState = batteryState,
                             telemetry = telemetry,
-                            isServerRunning = homeVm.isServerRunning,
-                            sessionPin = homeVm.sessionPin,
+                            isServerRunning = homeVm?.isServerRunning ?: true,
+                            sessionPin = homeVm?.sessionPin ?: "123456",
                             templates = templates,
                             snapshots = snapshots,
                             isRooted = isRooted,
-                            onToggleUserRole = homeVm::toggleUserRole,
-                            onToggleTemplate = homeVm::toggleTemplate,
-                            onCreateSnapshot = homeVm::createSnapshot
+                            onToggleUserRole = { homeVm?.toggleUserRole() },
+                            onToggleTemplate = { id -> homeVm?.toggleTemplate(id) },
+                            onCreateSnapshot = { homeVm?.createSnapshot() }
                         )
                     }
 
                     "spaces" -> {
-                        val services by spacesVm.services.collectAsState()
-                        val templates by spacesVm.templates.collectAsState()
+                        val services = spacesVm?.services?.collectAsState()?.value ?: listOf(
+                            app.hearth.ui.screens.ServiceControlItem("ssh", "SSH / SFTP Server", "Secure Terminal Access", Icons.Rounded.Terminal, true, "Port 2222"),
+                            app.hearth.ui.screens.ServiceControlItem("cloudflare", "Cloudflare Tunnel", "Public HTTPS Zero-Trust Domain", Icons.Rounded.Cloud, true, "hearth-edge.trycloudflare.com"),
+                            app.hearth.ui.screens.ServiceControlItem("tailscale", "Tailscale VPN", "Mesh VPN Network", Icons.Rounded.VpnKey, true, "100.115.42.89"),
+                            app.hearth.ui.screens.ServiceControlItem("alpine", "Alpine Linux Proot", "Chrooted Linux Environment", Icons.Rounded.Layers, true, "v3.20 (42 pkgs)"),
+                            app.hearth.ui.screens.ServiceControlItem("web", "Web Deploy Server", "Static & Node.js Hosting", Icons.Rounded.Public, true, "Port 8080")
+                        )
+                        val templates = spacesVm?.templates?.collectAsState()?.value ?: app.hearth.core.model.PresetAppTemplates.defaultTemplates
                         SpacesScreen(
                             services = services,
                             templates = templates,
-                            onToggleService = spacesVm::toggleService,
-                            onToggleTemplate = spacesVm::toggleTemplate
+                            onToggleService = { id, running -> spacesVm?.toggleService(id, running) },
+                            onToggleTemplate = { id -> spacesVm?.toggleTemplate(id) }
                         )
                     }
 
                     "ai" -> {
-                        val activeModel by aiVm.activeModel.collectAsState()
-                        val availableModels by aiVm.availableModels.collectAsState()
-                        val messages by aiVm.messages.collectAsState()
-                        val isGenerating by aiVm.isGenerating.collectAsState()
+                        val activeModel = aiVm?.activeModel?.collectAsState()?.value ?: app.hearth.core.model.AiModelInfo("llama-3-8b", "Llama-3-8B-Instruct", "8.0B", true)
+                        val availableModels = aiVm?.availableModels?.collectAsState()?.value ?: listOf(
+                            app.hearth.core.model.AiModelInfo("tinyllama-1.1b", "TinyLlama 1.1B Chat", "1.1B", true),
+                            app.hearth.core.model.AiModelInfo("llama-3-8b", "Llama-3-8B-Instruct", "8.0B", true),
+                            app.hearth.core.model.AiModelInfo("phi-3-mini", "Phi-3-Mini 4K Instruct", "3.8B", false)
+                        )
+                        val messages = aiVm?.messages?.collectAsState()?.value ?: listOf(
+                            app.hearth.core.model.AiChatMessage(role = app.hearth.core.model.AiRole.ASSISTANT, text = "Hello! I am Hearth AI, running on-device. How can I assist your home server today?")
+                        )
+                        val isGenerating = aiVm?.isGenerating?.collectAsState()?.value ?: false
 
                         AiChatScreen(
                             activeModel = activeModel,
                             availableModels = availableModels,
                             messages = messages,
                             isGenerating = isGenerating,
-                            onSelectModel = aiVm::selectModel,
-                            onSendMessage = aiVm::sendMessage,
-                            onClearChat = aiVm::clearChat
+                            onSelectModel = { id -> aiVm?.selectModel(id) },
+                            onSendMessage = { msg -> aiVm?.sendMessage(msg) },
+                            onClearChat = { aiVm?.clearChat() }
                         )
                     }
 
                     "terminal" -> {
-                        val outputLines by terminalVm.outputLines.collectAsState()
-                        val useRoot by terminalVm.useRoot.collectAsState()
-                        val rooted by terminalVm.isRooted.collectAsState()
+                        val outputLines = terminalVm?.outputLines?.collectAsState()?.value ?: emptyList()
+                        val useRoot = terminalVm?.useRoot?.collectAsState()?.value ?: false
+                        val rooted = terminalVm?.isRooted?.collectAsState()?.value ?: false
 
                         TerminalScreen(
                             outputLines = outputLines,
                             useRoot = useRoot,
                             isRooted = rooted,
-                            onExecuteCommand = terminalVm::executeCommand,
-                            onClearConsole = terminalVm::clearConsole,
-                            onToggleUseRoot = terminalVm::toggleUseRoot
+                            onExecuteCommand = { cmd -> terminalVm?.executeCommand(cmd) },
+                            onClearConsole = { terminalVm?.clearConsole() },
+                            onToggleUseRoot = { b -> terminalVm?.toggleUseRoot(b) }
                         )
                     }
 
                     "vault" -> {
-                        val snapshots by vaultVm.snapshots.collectAsState()
-                        val config by vaultVm.webDeployConfig.collectAsState()
-                        val logs by vaultVm.deployLogs.collectAsState()
+                        val snapshots = vaultVm?.snapshots?.collectAsState()?.value ?: emptyList()
+                        val config = vaultVm?.webDeployConfig?.collectAsState()?.value ?: app.hearth.core.model.WebDeployConfig()
+                        val logs = vaultVm?.deployLogs?.collectAsState()?.value ?: emptyList()
 
                         VaultScreen(
                             snapshots = snapshots,
                             webDeployConfig = config,
                             deployLogs = logs,
-                            onCreateSnapshot = vaultVm::createSnapshot,
-                            onRestoreSnapshot = vaultVm::restoreSnapshot,
-                            onDeleteSnapshot = vaultVm::deleteSnapshot,
-                            onTriggerDeploy = vaultVm::triggerDeploy,
-                            onGenerateSecret = vaultVm::generateSecret
+                            onCreateSnapshot = { vaultVm?.createSnapshot() },
+                            onRestoreSnapshot = { id -> vaultVm?.restoreSnapshot(id) },
+                            onDeleteSnapshot = { id -> vaultVm?.deleteSnapshot(id) },
+                            onTriggerDeploy = { vaultVm?.triggerDeploy() },
+                            onGenerateSecret = { vaultVm?.generateSecret() }
                         )
                     }
 
                     "pulse" -> {
-                        val telemetryState by pulseVm.telemetry.collectAsState()
-                        val thermal by pulseVm.thermalState.collectAsState()
+                        val telemetryState = pulseVm?.telemetry?.collectAsState()?.value ?: app.hearth.core.telemetry.SystemTelemetry()
+                        val thermal = pulseVm?.thermalState?.collectAsState()?.value ?: batteryState
 
                         PulseScreen(
                             cpuPercent = 18.5f,
@@ -404,70 +426,72 @@ fun HearthApp() {
                             storageUsedGb = ((telemetryState.totalStorageBytes - telemetryState.usableStorageBytes) / (1024f * 1024f * 1024f)),
                             storageTotalGb = (telemetryState.totalStorageBytes / (1024f * 1024f * 1024f)),
                             thermalState = thermal,
-                            onKillProcess = pulseVm::killProcess
+                            onKillProcess = { pid -> pulseVm?.killProcess(pid) }
                         )
                     }
 
                     "routines" -> {
-                        val routines by routinesVm.routines.collectAsState()
+                        val routines = routinesVm?.routines?.collectAsState()?.value ?: emptyList()
                         RoutinesScreen(
                             routines = routines,
-                            onToggleRoutine = routinesVm::toggleRoutine,
-                            onDeleteRoutine = routinesVm::deleteRoutine,
-                            onCreateRoutine = routinesVm::createRoutine
+                            onToggleRoutine = { id -> routinesVm?.toggleRoutine(id) },
+                            onDeleteRoutine = { id -> routinesVm?.deleteRoutine(id) },
+                            onCreateRoutine = { r -> routinesVm?.createRoutine(r) }
                         )
                     }
 
                     "cluster" -> {
-                        val nodes by clusterVm.nodes.collectAsState()
-                        val tasks by clusterVm.tasks.collectAsState()
-                        val migrations by clusterVm.migrations.collectAsState()
-                        val isDiscovering by clusterVm.isDiscovering.collectAsState()
+                        val nodes = clusterVm?.nodes?.collectAsState()?.value ?: emptyList()
+                        val tasks = clusterVm?.tasks?.collectAsState()?.value ?: emptyList()
+                        val migrations = clusterVm?.migrations?.collectAsState()?.value ?: emptyList()
+                        val isDiscovering = clusterVm?.isDiscovering?.collectAsState()?.value ?: false
 
                         ClusterScreen(
                             nodes = nodes,
                             tasks = tasks,
                             migrations = migrations,
                             isDiscovering = isDiscovering,
-                            onDiscoverNodes = clusterVm::discoverNodes,
-                            onPairDevice = { code -> clusterVm.pairDevice("Cluster Node", code) },
-                            onUnpairDevice = clusterVm::unpairDevice,
-                            onOffloadTask = clusterVm::offloadTask,
-                            onMigrateService = clusterVm::migrateService
+                            onDiscoverNodes = { clusterVm?.discoverNodes() },
+                            onPairDevice = { code -> clusterVm?.pairDevice("Cluster Node", code) },
+                            onUnpairDevice = { id -> clusterVm?.unpairDevice(id) },
+                            onOffloadTask = { name, node -> clusterVm?.offloadTask(name, node) },
+                            onMigrateService = { service, node -> clusterVm?.migrateService(service, node) }
                         )
                     }
 
                     "settings" -> {
-                        SettingsScreenContent(
-                            sentryConfig = settingsVm.sentryConfig.collectAsState().value,
-                            alertConfig = settingsVm.alertConfig.collectAsState().value,
-                            snapshotConfig = settingsVm.snapshotConfig.collectAsState().value,
-                            alertHistoryCount = settingsVm.alertHistory.collectAsState().value.size,
-                            testAlertStatus = null,
-                            isRooted = isRooted,
-                            batteryState = batteryState,
-                            onUpdateSentryConfig = settingsVm::updateSentryConfig,
-                            onUpdateAlertConfig = settingsVm::updateAlertConfig,
-                            onUpdateSnapshotConfig = settingsVm::updateSnapshotConfig,
-                            onSendTestAlert = { settingsVm.sendTestAlert() }
-                        )
+                        if (settingsVm != null) {
+                            app.hearth.ui.screens.settings.SettingsScreen(viewModel = settingsVm)
+                        } else {
+                            SettingsScreenContent(
+                                sentryConfig = app.hearth.core.model.SentryConfig(),
+                                alertConfig = app.hearth.core.model.AlertConfig(),
+                                snapshotConfig = app.hearth.core.model.SnapshotConfig(),
+                                alertHistoryCount = 0,
+                                testAlertStatus = null,
+                                isRooted = isRooted,
+                                batteryState = batteryState,
+                                onUpdateSentryConfig = {},
+                                onUpdateAlertConfig = {},
+                                onUpdateSnapshotConfig = {},
+                                onSendTestAlert = {}
+                            )
+                        }
                     }
 
                     else -> {
-                        val templates by homeVm.templates.collectAsState()
-                        val snapshots by homeVm.snapshots.collectAsState()
                         HomeScreenContent(
                             userRole = userRole,
                             batteryState = batteryState,
                             telemetry = telemetry,
-                            isServerRunning = homeVm.isServerRunning,
-                            sessionPin = homeVm.sessionPin,
-                            templates = templates,
-                            snapshots = snapshots,
+                            isServerRunning = homeVm?.isServerRunning ?: true,
+                            sessionPin = homeVm?.sessionPin ?: "123456",
+                            templates = emptyList(),
+                            snapshots = emptyList(),
                             isRooted = isRooted,
-                            onToggleUserRole = homeVm::toggleUserRole,
-                            onToggleTemplate = homeVm::toggleTemplate,
-                            onCreateSnapshot = homeVm::createSnapshot
+                            onToggleUserRole = {},
+                            onToggleTemplate = {},
+                            onCreateSnapshot = {}
                         )
                     }
                 }

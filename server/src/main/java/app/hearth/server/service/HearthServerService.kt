@@ -50,7 +50,7 @@ class HearthServerService : Service() {
                 } else {
                     context.startService(intent)
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 e.printStackTrace()
             }
         }
@@ -61,7 +61,7 @@ class HearthServerService : Service() {
                     action = ACTION_STOP
                 }
                 context.startService(intent)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 e.printStackTrace()
             }
         }
@@ -79,13 +79,13 @@ class HearthServerService : Service() {
             serviceScope.launch(Dispatchers.IO) {
                 try {
                     httpServer.stop()
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     e.printStackTrace()
                 }
             }
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 e.printStackTrace()
             }
             stopSelf()
@@ -105,7 +105,7 @@ class HearthServerService : Service() {
         serviceScope.launch(Dispatchers.IO) {
             try {
                 httpServer.start()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 e.printStackTrace()
             }
         }
@@ -117,11 +117,11 @@ class HearthServerService : Service() {
                     try {
                         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                         notificationManager?.notify(NOTIFICATION_ID, createNotification())
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
                         e.printStackTrace()
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 e.printStackTrace()
             }
         }
@@ -136,17 +136,17 @@ class HearthServerService : Service() {
                         notification,
                         ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
                     )
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     try {
                         startForeground(NOTIFICATION_ID, notification)
-                    } catch (e2: Exception) {
+                    } catch (e2: Throwable) {
                         e2.printStackTrace()
                     }
                 }
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             e.printStackTrace()
         }
     }
@@ -194,7 +194,7 @@ class HearthServerService : Service() {
             }
 
             builder.build()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("Hearth Server Active")
                 .setContentText("Server running")
@@ -217,7 +217,7 @@ class HearthServerService : Service() {
                 val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 notificationManager?.createNotificationChannel(channel)
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             e.printStackTrace()
         }
     }
@@ -225,7 +225,7 @@ class HearthServerService : Service() {
     override fun onDestroy() {
         try {
             httpServer.stop()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             e.printStackTrace()
         }
         serviceScope.cancel()

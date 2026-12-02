@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -30,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import app.hearth.ui.theme.LocalReduceMotion
 import kotlin.math.sin
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private const val GOO_SHADER = """
     uniform shader composable;
     uniform float2 resolution;
@@ -47,6 +47,22 @@ private const val GOO_SHADER = """
         return composable.eval(distortedCoord);
     }
 """
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object AgslShaderHelper {
+    fun createShader(): Any {
+        return RuntimeShader(GOO_SHADER)
+    }
+
+    fun applyEffect(scope: GraphicsLayerScope, shader: Any, width: Float, height: Float, time: Float) {
+        val runtimeShader = shader as? RuntimeShader ?: return
+        runtimeShader.setFloatUniform("resolution", width, height)
+        runtimeShader.setFloatUniform("time", time)
+        scope.renderEffect = RenderEffect
+            .createRuntimeShaderEffect(runtimeShader, "composable")
+            .asComposeRenderEffect()
+    }
+}
 
 @Composable
 fun HearthIcon(
@@ -71,9 +87,13 @@ fun HearthIcon(
 
     val time = if (reduceMotion) 0f else animationProgress * 2f * Math.PI.toFloat()
 
-    val runtimeShader = remember {
+    val runtimeShader: Any? = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            RuntimeShader(GOO_SHADER)
+            try {
+                AgslShaderHelper.createShader()
+            } catch (_: Throwable) {
+                null
+            }
         } else {
             null
         }
@@ -84,9 +104,11 @@ fun HearthIcon(
             .size(24.dp)
             .graphicsLayer {
                 if (!reduceMotion && isFilled && runtimeShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    runtimeShader.setFloatUniform("resolution", size.width, size.height)
-                    runtimeShader.setFloatUniform("time", time)
-                    renderEffect = RenderEffect.createRuntimeShaderEffect(runtimeShader, "composable").asComposeRenderEffect()
+                    try {
+                        AgslShaderHelper.applyEffect(this, runtimeShader, size.width, size.height, time)
+                    } catch (_: Throwable) {
+                        // Safe fallback on any unexpected runtime rendering issue
+                    }
                 }
             }
             .drawWithCache {

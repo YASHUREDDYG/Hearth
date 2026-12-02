@@ -50,7 +50,7 @@ class HardwareTelemetryManager @Inject constructor(
             while (true) {
                 try {
                     _telemetry.value = getLatestTelemetry()
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     e.printStackTrace()
                 }
                 delay(3000)
@@ -93,7 +93,7 @@ class HardwareTelemetryManager @Inject constructor(
             val intentFilter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
             val batteryStatus = try {
                 context.registerReceiver(null, intentFilter)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 null
             }
 
@@ -113,7 +113,7 @@ class HardwareTelemetryManager @Inject constructor(
                 isCharging = isCharging,
                 pluggedType = plugged
             )
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             BatteryInfo(100, 100, 25.0f, false, 0)
         }
     }
@@ -124,15 +124,24 @@ class HardwareTelemetryManager @Inject constructor(
         val defaultUsable = 16_000_000_000L
         val defaultTotal = 64_000_000_000L
         return try {
-            val statFs = StatFs(Environment.getDataDirectory().path)
-            val usable = statFs.availableBytes
-            val total = statFs.totalBytes
+            val dataDir = try {
+                Environment.getDataDirectory()?.path
+            } catch (e: Throwable) {
+                null
+            } ?: "/data"
+            val statFs = try {
+                StatFs(dataDir)
+            } catch (e: Throwable) {
+                null
+            }
+            val usable = statFs?.availableBytes ?: 0L
+            val total = statFs?.totalBytes ?: 0L
             if (usable <= 0L || total <= 0L) {
                 StorageInfo(defaultUsable, defaultTotal)
             } else {
                 StorageInfo(usable, total)
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             StorageInfo(defaultUsable, defaultTotal)
         }
     }
@@ -143,7 +152,11 @@ class HardwareTelemetryManager @Inject constructor(
         val defaultAvail = 2_000_000_000L
         val defaultTotal = 4_000_000_000L
         return try {
-            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val activityManager = try {
+                context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            } catch (e: Throwable) {
+                null
+            }
             val memInfo = ActivityManager.MemoryInfo()
             if (activityManager != null) {
                 try {
@@ -151,7 +164,7 @@ class HardwareTelemetryManager @Inject constructor(
                     val avail = if (memInfo.availMem > 0L) memInfo.availMem else defaultAvail
                     val total = if (memInfo.totalMem > 0L) memInfo.totalMem else defaultTotal
                     RamInfo(avail, total)
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     val runtime = Runtime.getRuntime()
                     RamInfo(runtime.freeMemory().coerceAtLeast(defaultAvail), runtime.totalMemory().coerceAtLeast(defaultTotal))
                 }
@@ -159,7 +172,7 @@ class HardwareTelemetryManager @Inject constructor(
                 val runtime = Runtime.getRuntime()
                 RamInfo(runtime.freeMemory().coerceAtLeast(defaultAvail), runtime.totalMemory().coerceAtLeast(defaultTotal))
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             RamInfo(defaultAvail, defaultTotal)
         }
     }
@@ -180,11 +193,22 @@ class HardwareTelemetryManager @Inject constructor(
                 null
             } ?: return "127.0.0.1"
 
-            for (ni in interfaces.iterator()) {
-                if (!ni.isUp || ni.isLoopback) continue
-                for (addr in ni.inetAddresses.iterator()) {
+            while (interfaces.hasMoreElements()) {
+                val ni = try {
+                    interfaces.nextElement()
+                } catch (e: Throwable) {
+                    null
+                } ?: continue
+
+                val isUp = try { ni.isUp } catch (e: Throwable) { false }
+                val isLoopback = try { ni.isLoopback } catch (e: Throwable) { true }
+                if (!isUp || isLoopback) continue
+
+                val addrs = try { ni.inetAddresses } catch (e: Throwable) { null } ?: continue
+                while (addrs.hasMoreElements()) {
+                    val addr = try { addrs.nextElement() } catch (e: Throwable) { null } ?: continue
                     if (!addr.isLoopbackAddress && addr is Inet4Address) {
-                        val hostAddress = addr.hostAddress
+                        val hostAddress = try { addr.hostAddress } catch (e: Throwable) { null }
                         if (!hostAddress.isNullOrEmpty() && hostAddress != "127.0.0.1") {
                             return hostAddress
                         }
