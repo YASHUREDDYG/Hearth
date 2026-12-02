@@ -2,6 +2,7 @@ package app.hearth.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,9 +44,7 @@ fun AiChatScreen(
     ),
     messages: List<AiChatMessage> = listOf(
         AiChatMessage(role = AiRole.SYSTEM, text = "You are Hearth AI, a warm paper server assistant."),
-        AiChatMessage(role = AiRole.ASSISTANT, text = "Hello! I am Hearth AI, running on-device. How can I assist you with your Alpine container, SSH server, or automated routines today?"),
-        AiChatMessage(role = AiRole.USER, text = "Summarize the current status of my Alpine Linux container."),
-        AiChatMessage(role = AiRole.ASSISTANT, text = "Your Alpine Linux proot container is running kernel 6.1.0-hearth. It has 42 packages installed, 128 MB RAM usage, and 850 MB disk footprint.")
+        AiChatMessage(role = AiRole.ASSISTANT, text = "Hello! I am Hearth AI, running on-device. How can I assist you with your home server, battery sentry, or automated routines today?")
     ),
     isGenerating: Boolean = false,
     onSelectModel: (String) -> Unit = {},
@@ -55,13 +54,12 @@ fun AiChatScreen(
     var promptText by remember { mutableStateOf("") }
     var dropdownExpanded by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
 
-    val quickPrompts = listOf(
-        "Summarize server logs",
-        "Check thermal status",
-        "Alpine packages list",
-        "Restart SSH service"
+    val promptSuggestions = listOf(
+        "Set up battery safety limit to 80%",
+        "Check active SSH connections",
+        "Deploy Home Assistant space",
+        "Summarize thermal sentry state"
     )
 
     LaunchedEffect(messages.size) {
@@ -76,7 +74,7 @@ fun AiChatScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.background)
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -85,21 +83,21 @@ fun AiChatScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Hearth AI",
-                            style = MaterialTheme.typography.headlineMedium.copy(
+                            text = "Hearth AI Assistant",
+                            style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Claude Warm Paper Edition • On-Device Engine",
+                            text = "On-Device Neural Engine • Claude Warm Paper",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconButton(onClick = onClearChat) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
@@ -110,47 +108,48 @@ fun AiChatScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // Model Selector Pill Dropdown
                 Box {
                     Surface(
                         onClick = { dropdownExpanded = true },
-                        shape = RoundedCornerShape(24.dp),
+                        shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Memory,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = activeModel.name,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
                                     text = activeModel.parameterSize,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Rounded.ArrowDropDown,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -208,6 +207,33 @@ fun AiChatScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(vertical = 12.dp)
             ) {
+                // Claude Hero Headline when chat is brief
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text(
+                            text = "How can Hearth help your home server today?",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                lineHeight = 34.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Ask questions, configure battery safety thresholds, check SSH daemons, or execute system commands.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+
                 items(messages.filter { it.role != AiRole.SYSTEM }) { msg ->
                     ChatBubble(message = msg)
                 }
@@ -219,36 +245,54 @@ fun AiChatScreen(
                 }
             }
 
-            // Quick Prompt Chips
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(quickPrompts) { prompt ->
-                    SuggestionChip(
-                        onClick = {
-                            promptText = prompt
-                            onSendMessage(prompt)
-                            promptText = ""
-                        },
-                        label = { Text(prompt, style = MaterialTheme.typography.labelMedium) },
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        border = SuggestionChipDefaults.suggestionChipBorder(
-                            enabled = true,
-                            borderColor = MaterialTheme.colorScheme.outline
+            // Prompt Suggestion Chips Row
+            Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                Text(
+                    text = "SUGGESTED ACTIONS",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(promptSuggestions) { suggestion ->
+                        SuggestionChip(
+                            onClick = {
+                                promptText = suggestion
+                                onSendMessage(suggestion)
+                                promptText = ""
+                            },
+                            label = {
+                                Text(
+                                    text = suggestion,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
+                                )
+                            },
+                            shape = CircleShape,
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                labelColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            border = SuggestionChipDefaults.suggestionChipBorder(
+                                enabled = true,
+                                borderColor = MaterialTheme.colorScheme.outline
+                            )
                         )
-                    )
+                    }
                 }
             }
 
-            // Bottom Input Bar
+            // Warm Paper Bottom Input Bar
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                tonalElevation = 2.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Row(
                     modifier = Modifier
@@ -261,11 +305,19 @@ fun AiChatScreen(
                         value = promptText,
                         onValueChange = { promptText = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Ask Hearth AI...", style = MaterialTheme.typography.bodyMedium) },
-                        shape = RoundedCornerShape(24.dp),
+                        placeholder = {
+                            Text(
+                                "Ask Hearth AI about your server...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        },
+                        shape = RoundedCornerShape(20.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            focusedContainerColor = MaterialTheme.colorScheme.background,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.background
                         ),
                         maxLines = 4
                     )
@@ -279,7 +331,7 @@ fun AiChatScreen(
                             }
                         },
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(if (promptText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                     ) {
@@ -308,13 +360,14 @@ fun ChatBubble(message: AiChatMessage) {
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape),
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = "Claude AI",
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        contentDescription = "Hearth AI",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -330,14 +383,14 @@ fun ChatBubble(message: AiChatMessage) {
                 bottomEnd = if (isUser) 4.dp else 18.dp
             ),
             color = if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-            border = if (isUser) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+            border = if (isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             shadowElevation = if (isUser) 0.dp else 1.dp,
             modifier = Modifier.widthIn(max = 290.dp)
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 if (!isUser) {
                     Text(
-                        text = "Claude Paper AI",
+                        text = "Hearth AI",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.Bold,
@@ -366,12 +419,12 @@ fun GeneratingIndicator() {
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         CircularProgressIndicator(
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
             strokeWidth = 2.dp,
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Claude AI is streaming response...",
+            text = "Hearth Neural AI is streaming response...",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary
         )

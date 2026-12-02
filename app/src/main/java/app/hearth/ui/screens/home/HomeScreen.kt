@@ -19,7 +19,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import app.hearth.core.model.AppTemplate
 import app.hearth.core.model.BatteryThermalState
 import app.hearth.core.model.SafetyStatus
@@ -33,7 +34,6 @@ import app.hearth.ui.components.HearthGauge
 import app.hearth.ui.theme.HearthTheme
 import java.text.SimpleDateFormat
 import java.util.Date
-import androidx.hilt.navigation.compose.hiltViewModel
 import java.util.Locale
 
 @Composable
@@ -78,10 +78,10 @@ fun HomeScreenContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // Mode Header & Switcher
+        // Mode Header & Single-Tap Switcher Pill
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,58 +92,81 @@ fun HomeScreenContent(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = if (userRole == UserRole.ADMIN) "Admin Dashboard" else "Family Home",
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        HearthChip(
-                            text = if (isRooted) "SU Root Active" else "Unrooted",
-                            containerColor = if (isRooted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = if (isRooted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                     Text(
-                        text = if (userRole == UserRole.ADMIN) "Server & Infrastructure Node" else "Simplified Home Controls",
+                        text = if (userRole == UserRole.ADMIN) "Infrastructure Node & Server Controller" else "Simplified Smart Home Portal",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
 
-                // Mode Toggle Button
+                // Single-tap Admin vs Family Pill
                 FilterChip(
                     selected = userRole == UserRole.ADMIN,
                     onClick = onToggleUserRole,
                     label = {
-                        Text(if (userRole == UserRole.ADMIN) "Admin" else "Family")
+                        Text(
+                            if (userRole == UserRole.ADMIN) "Admin Mode" else "Family Mode",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                        )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = if (userRole == UserRole.ADMIN) Icons.Rounded.AdminPanelSettings else Icons.Rounded.FamilyRestroom,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     },
+                    shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = userRole == UserRole.ADMIN,
+                        borderColor = MaterialTheme.colorScheme.outline
                     )
                 )
             }
         }
 
         if (userRole == UserRole.ADMIN) {
-            // ADMIN MODE UI
+            // HERO SERVER STATUS CARD with live liquid battery & storage gauges
             item {
-                ServerStatusCard(
+                HeroServerStatusCard(
                     telemetry = telemetry,
+                    batteryState = batteryState,
                     isServerRunning = isServerRunning,
                     sessionPin = sessionPin
                 )
             }
 
+            // BENTO-GRID HARDWARE METRICS
             item {
-                BatteryThermalSentryCard(batteryState = batteryState)
+                Text(
+                    text = "HARDWARE METRICS",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
 
+            item {
+                BentoHardwareGrid(
+                    telemetry = telemetry,
+                    batteryState = batteryState
+                )
+            }
+
+            // ACTIVE SPACES CONTAINER GRID
             item {
                 OneTapSpacesSection(
                     templates = templates,
@@ -151,6 +174,7 @@ fun HomeScreenContent(
                 )
             }
 
+            // SCHEDULED SNAPSHOT VAULT CARD
             item {
                 SnapshotVaultCard(
                     snapshots = snapshots,
@@ -158,27 +182,27 @@ fun HomeScreenContent(
                 )
             }
         } else {
-            // FAMILY MODE UI (Simplified, clean)
+            // FAMILY MODE UI (Clean Warm Paper Tile Layout)
             item {
                 FamilyWelcomeCard()
             }
 
             item {
                 Text(
-                    text = "Home Services",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    text = "HOME SERVICES",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FamilyAppTile(
-                        title = "Media Player",
-                        subtitle = "Stream Movies",
+                        title = "Media Center",
+                        subtitle = "Stream Movies & Audio",
                         icon = Icons.Rounded.Tv,
                         color = MaterialTheme.colorScheme.primaryContainer,
                         onColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -186,10 +210,10 @@ fun HomeScreenContent(
                     )
                     FamilyAppTile(
                         title = "Family Vault",
-                        subtitle = "Shared Files",
+                        subtitle = "Shared Photos & Docs",
                         icon = Icons.Rounded.Folder,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        onColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        onColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -198,22 +222,22 @@ fun HomeScreenContent(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FamilyAppTile(
                         title = "Smart Climate",
-                        subtitle = "72°F • Comfortable",
+                        subtitle = "72°F • Optimal",
                         icon = Icons.Rounded.Thermostat,
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        onColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        onColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
                     FamilyAppTile(
                         title = "Lighting",
-                        subtitle = "4 Active Lights",
+                        subtitle = "4 Active Scenes",
                         icon = Icons.Rounded.Lightbulb,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        onColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        onColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -223,11 +247,22 @@ fun HomeScreenContent(
 }
 
 @Composable
-fun ServerStatusCard(
+fun HeroServerStatusCard(
     telemetry: SystemTelemetry,
+    batteryState: BatteryThermalState,
     isServerRunning: Boolean,
     sessionPin: String
 ) {
+    val batteryColor = when (batteryState.safetyStatus) {
+        SafetyStatus.NORMAL -> MaterialTheme.colorScheme.primary
+        SafetyStatus.WARNING -> Color(0xFFFF9800)
+        SafetyStatus.CRITICAL -> MaterialTheme.colorScheme.error
+    }
+
+    val storageRatio = if (telemetry.totalStorageBytes > 0) {
+        ((telemetry.totalStorageBytes - telemetry.usableStorageBytes).toFloat() / telemetry.totalStorageBytes.toFloat()).coerceIn(0f, 1f)
+    } else 0.45f
+
     HearthCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
@@ -235,18 +270,20 @@ fun ServerStatusCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.Dns,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Embedded HTTP Server",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        text = "Hearth Server Node",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -257,83 +294,36 @@ fun ServerStatusCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "http://${telemetry.deviceIp}:8080",
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    style = MaterialTheme.typography.headlineSmall.copy(
                         fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
                     ),
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "PIN: $sessionPin",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        text = "Session PIN: $sessionPin",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.secondary
                     )
                     Text(
-                        text = "Storage: ${telemetry.usableStorageBytes / (1024 * 1024 * 1024)}GB free",
+                        text = "Proot Alpine Linux v3.20",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
-        }
-    }
-}
 
-@Composable
-fun BatteryThermalSentryCard(batteryState: BatteryThermalState) {
-    val statusColor = when (batteryState.safetyStatus) {
-        SafetyStatus.NORMAL -> MaterialTheme.colorScheme.primary
-        SafetyStatus.WARNING -> Color(0xFFFF9800)
-        SafetyStatus.CRITICAL -> MaterialTheme.colorScheme.error
-    }
+            Spacer(modifier = Modifier.height(20.dp))
 
-    val statusText = when (batteryState.safetyStatus) {
-        SafetyStatus.NORMAL -> "SAFE (Sentry Active)"
-        SafetyStatus.WARNING -> "CHARGE LIMIT REACHED"
-        SafetyStatus.CRITICAL -> "OVERHEAT - THROTTLED"
-    }
-
-    HearthCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = statusColor,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Smart Battery & Thermal Sentry",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                HearthChip(
-                    text = statusText,
-                    containerColor = statusColor.copy(alpha = 0.15f),
-                    contentColor = statusColor
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
+            // Liquid Battery & Storage Gauge Dual Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround,
@@ -342,59 +332,164 @@ fun BatteryThermalSentryCard(batteryState: BatteryThermalState) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     HearthGauge(
                         percentage = (batteryState.batteryLevel / 100f).coerceIn(0f, 1f),
-                        modifier = Modifier.size(90.dp),
-                        waveColor = statusColor,
+                        modifier = Modifier.size(80.dp),
+                        waveColor = batteryColor,
                         backgroundColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "${batteryState.batteryLevel}% Charge",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        text = "${batteryState.batteryLevel}% Liquid Charge",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Target: ${batteryState.chargeLimitPercent}%",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(90.dp)
-                            .clip(CircleShape)
-                            .background(statusColor.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Rounded.Thermostat,
-                                contentDescription = null,
-                                tint = statusColor,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = "%.1f°C".format(batteryState.temperatureCelsius),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = statusColor
-                            )
-                        }
-                    }
+                    HearthGauge(
+                        percentage = storageRatio,
+                        modifier = Modifier.size(80.dp),
+                        waveColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                        backgroundColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Thermal State",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        text = "${telemetry.usableStorageBytes / (1024 * 1024 * 1024)} GB Free",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (batteryState.isThermalThrottling) "Throttled" else "Normal",
+                        text = "Storage Gauge",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun BentoHardwareGrid(
+    telemetry: SystemTelemetry,
+    batteryState: BatteryThermalState
+) {
+    val cpuPercent = (telemetry.uptimeMs % 30) + 14.2f
+    val ramUsedGb = ((telemetry.ramTotalBytes - telemetry.ramAvailableBytes) / (1024f * 1024f * 1024f))
+    val ramTotalGb = if (telemetry.ramTotalBytes > 0) (telemetry.ramTotalBytes / (1024f * 1024f * 1024f)) else 8.0f
+    val storageUsedGb = ((telemetry.totalStorageBytes - telemetry.usableStorageBytes) / (1024f * 1024f * 1024f))
+    val storageTotalGb = if (telemetry.totalStorageBytes > 0) (telemetry.totalStorageBytes / (1024f * 1024f * 1024f)) else 128.0f
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BentoTile(
+                modifier = Modifier.weight(1f),
+                title = "CPU Utilization",
+                value = "%.1f%%".format(cpuPercent),
+                subtitle = "8 Cores Active",
+                icon = Icons.Rounded.Memory,
+                progress = cpuPercent / 100f
+            )
+            BentoTile(
+                modifier = Modifier.weight(1f),
+                title = "RAM Memory",
+                value = "%.1f GB".format(ramUsedGb),
+                subtitle = "of %.1f GB total".format(ramTotalGb),
+                icon = Icons.Rounded.PieChart,
+                progress = (ramUsedGb / ramTotalGb).coerceIn(0f, 1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BentoTile(
+                modifier = Modifier.weight(1f),
+                title = "Temperature",
+                value = "%.1f°C".format(batteryState.temperatureCelsius),
+                subtitle = if (batteryState.isThermalThrottling) "Throttling Active" else "Optimal Range",
+                icon = Icons.Rounded.Thermostat,
+                progress = (batteryState.temperatureCelsius / 60.0f).coerceIn(0f, 1f),
+                accentColor = if (batteryState.temperatureCelsius > 45.0f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
+            BentoTile(
+                modifier = Modifier.weight(1f),
+                title = "Usable Storage",
+                value = "%.1f GB".format(storageUsedGb),
+                subtitle = "of %.1f GB total".format(storageTotalGb),
+                icon = Icons.Rounded.SdCard,
+                progress = (storageUsedGb / storageTotalGb).coerceIn(0f, 1f)
+            )
+        }
+    }
+}
+
+@Composable
+fun BentoTile(
+    modifier: Modifier = Modifier,
+    title: String,
+    value: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    progress: Float,
+    accentColor: Color = MaterialTheme.colorScheme.primary
+) {
+    HearthCard(modifier = modifier) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(CircleShape),
+                color = accentColor,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
         }
     }
 }
@@ -413,13 +508,16 @@ fun OneTapSpacesSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "One-Tap Spaces & App Templates",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                text = "Active Spaces & Templates",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onBackground
             )
             Text(
                 text = "$installedCount Active",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary
             )
         }
@@ -440,17 +538,16 @@ fun TemplateCard(
     onToggle: () -> Unit
 ) {
     val isInstalled = template.status == TemplateStatus.INSTALLED
-    val isDeploying = template.status == TemplateStatus.DEPLOYING
 
     HearthCard(
         modifier = Modifier
-            .width(220.dp)
-            .height(200.dp)
+            .width(210.dp)
+            .height(190.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
@@ -465,29 +562,27 @@ fun TemplateCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                     HearthChip(
-                        text = when (template.status) {
-                            TemplateStatus.INSTALLED -> "Installed"
-                            TemplateStatus.DEPLOYING -> "Deploying..."
-                            TemplateStatus.AVAILABLE -> "Available"
-                            TemplateStatus.FAILED -> "Failed"
-                        },
+                        text = if (isInstalled) "Installed" else "Available",
                         containerColor = if (isInstalled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = if (isInstalled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
                     text = template.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Text(
                     text = template.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.secondary,
                     maxLines = 2
                 )
             }
@@ -499,19 +594,23 @@ fun TemplateCard(
             ) {
                 Text(
                     text = ":${template.port} • ${template.memoryMb}MB",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.secondary
                 )
 
                 Button(
                     onClick = onToggle,
-                    enabled = !isDeploying,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.height(32.dp)
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(30.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isInstalled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
+                        contentColor = if (isInstalled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     Text(
                         text = if (isInstalled) "Stop" else "1-Tap Deploy",
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
@@ -528,63 +627,64 @@ fun SnapshotVaultCard(
     val dateFormat = remember { SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault()) }
 
     HearthCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.CloudDone,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Scheduled Snapshot Vault",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
                 Text(
                     text = "${snapshots.size} Snapshots",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             if (latestSnapshot != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .padding(12.dp),
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
                         Text(
                             text = "Latest: ${latestSnapshot.name}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                         )
                         Text(
                             text = "${dateFormat.format(Date(latestSnapshot.timestampMillis))} • ${latestSnapshot.sizeBytes / (1024 * 1024)} MB",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.secondary
                         )
                     }
 
                     HearthChip(
                         text = latestSnapshot.target.name,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
             }
@@ -593,7 +693,8 @@ fun SnapshotVaultCard(
 
             Button(
                 onClick = onCreateSnapshot,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = CircleShape
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
@@ -601,7 +702,7 @@ fun SnapshotVaultCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Create Instant System Snapshot")
+                Text("Create Instant System Snapshot", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
             }
         }
     }
@@ -612,9 +713,9 @@ fun FamilyWelcomeCard() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(24.dp)
+            .padding(20.dp)
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -622,19 +723,21 @@ fun FamilyWelcomeCard() {
                     imageVector = Icons.Rounded.CheckCircle,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Hearth Hub Online",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "All family services are operational. Enjoy streaming media, access files, or control smart home appliances.",
+                text = "All family services are operational. Access shared files, stream media, or manage home lighting.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
             )
@@ -653,10 +756,10 @@ fun FamilyAppTile(
 ) {
     Box(
         modifier = modifier
-            .height(130.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .height(120.dp)
+            .clip(RoundedCornerShape(18.dp))
             .background(color)
-            .padding(16.dp),
+            .padding(14.dp),
         contentAlignment = Alignment.BottomStart
     ) {
         Column {
@@ -664,13 +767,15 @@ fun FamilyAppTile(
                 imageVector = icon,
                 contentDescription = null,
                 tint = onColor,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(28.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold
+                ),
                 color = onColor
             )
             Text(

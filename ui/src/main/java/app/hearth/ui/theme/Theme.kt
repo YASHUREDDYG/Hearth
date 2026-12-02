@@ -16,29 +16,48 @@ import androidx.compose.ui.platform.LocalContext
 private val LightColorScheme = lightColorScheme(
     primary = HearthPrimary,
     onPrimary = HearthSurface,
-    primaryContainer = HearthPrimaryPressed,
-    onPrimaryContainer = HearthSurface,
+    primaryContainer = HearthPrimaryContainer,
+    onPrimaryContainer = HearthOnPrimaryContainer,
     secondary = HearthTextSecondary,
     onSecondary = HearthSurface,
+    secondaryContainer = HearthSurfaceVariant,
+    onSecondaryContainer = HearthTextPrimary,
+    tertiary = HearthSuccess,
+    onTertiary = HearthSurface,
     error = HearthError,
     onError = HearthSurface,
+    errorContainer = HearthErrorContainer,
+    onErrorContainer = HearthOnErrorContainer,
     background = HearthBackground,
     onBackground = HearthTextPrimary,
     surface = HearthSurface,
     onSurface = HearthTextPrimary,
+    surfaceVariant = HearthSurfaceVariant,
+    onSurfaceVariant = HearthTextSecondary,
     outline = HearthBorder
 )
 
-private val DarkColorScheme = darkColorScheme(
+private val DarkColorScheme = lightColorScheme(
     primary = HearthPrimary,
-    onPrimary = HearthTextPrimary,
+    onPrimary = HearthSurface,
+    primaryContainer = HearthPrimaryContainer,
+    onPrimaryContainer = HearthOnPrimaryContainer,
     secondary = HearthTextSecondary,
-    onSecondary = HearthTextPrimary,
+    onSecondary = HearthSurface,
+    secondaryContainer = HearthSurfaceVariant,
+    onSecondaryContainer = HearthTextPrimary,
+    tertiary = HearthSuccess,
+    onTertiary = HearthSurface,
     error = HearthError,
-    background = HearthTextPrimary, // Inverse for dark mode
-    onBackground = HearthBackground,
-    surface = HearthTextPrimary,
-    onSurface = HearthBackground,
+    onError = HearthSurface,
+    errorContainer = HearthErrorContainer,
+    onErrorContainer = HearthOnErrorContainer,
+    background = HearthBackground,
+    onBackground = HearthTextPrimary,
+    surface = HearthSurface,
+    onSurface = HearthTextPrimary,
+    surfaceVariant = HearthSurfaceVariant,
+    onSurfaceVariant = HearthTextSecondary,
     outline = HearthBorder
 )
 
@@ -46,8 +65,8 @@ private val DarkColorScheme = darkColorScheme(
 @Composable
 fun HearthTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    // Enforce Warm Paper aesthetic by default
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -55,7 +74,6 @@ fun HearthTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
 

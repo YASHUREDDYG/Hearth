@@ -1,5 +1,6 @@
 package app.hearth.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import app.hearth.core.model.AppTemplate
 import app.hearth.core.model.PresetAppTemplates
 import app.hearth.core.model.TemplateStatus
+import app.hearth.ui.components.HearthCard
 import app.hearth.ui.theme.HearthTheme
 
 data class ServiceControlItem(
@@ -57,10 +59,11 @@ fun SpacesScreen(
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Bold
-                            )
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Backend Server Controllers & App Templates",
+                            text = "Core Infrastructure Daemons & 1-Tap Deployment Templates",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -80,7 +83,7 @@ fun SpacesScreen(
                 .padding(horizontal = 16.dp)
         ) {
             Text(
-                text = "CORE SERVICES",
+                text = "CORE DAEMONS & SERVICE TOGGLES",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(vertical = 8.dp)
@@ -88,7 +91,7 @@ fun SpacesScreen(
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(1),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(0.55f)
             ) {
                 items(services) { service ->
@@ -99,10 +102,10 @@ fun SpacesScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "ONE-TAP APP TEMPLATES",
+                text = "1-TAP DEPLOYMENT TEMPLATES GRID",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(vertical = 8.dp)
@@ -110,12 +113,12 @@ fun SpacesScreen(
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(0.45f)
             ) {
                 items(templates) { template ->
-                    TemplateCard(
+                    SpacesTemplateCard(
                         template = template,
                         onToggle = { onToggleTemplate(template.id) }
                     )
@@ -130,15 +133,9 @@ fun ServiceCard(
     service: ServiceControlItem,
     onToggle: (Boolean) -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        tonalElevation = 1.dp
-    ) {
+    HearthCard(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -149,13 +146,15 @@ fun ServiceCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = if (service.isRunning) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
+                    color = if (service.isRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Icon(
                         imageVector = service.icon,
                         contentDescription = null,
-                        tint = if (service.isRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(10.dp).size(24.dp)
+                        tint = if (service.isRunning) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .size(22.dp)
                     )
                 }
 
@@ -175,7 +174,7 @@ fun ServiceCard(
                     )
                     Text(
                         text = service.portOrUrl,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -194,18 +193,13 @@ fun ServiceCard(
 }
 
 @Composable
-fun TemplateCard(
+fun SpacesTemplateCard(
     template: AppTemplate,
     onToggle: () -> Unit
 ) {
     val isInstalled = template.status == TemplateStatus.INSTALLED
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-    ) {
+    HearthCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.SpaceBetween
@@ -222,17 +216,18 @@ fun TemplateCard(
                             fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.Bold
                         ),
-                        maxLines = 1
+                        maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Surface(
                         shape = CircleShape,
-                        color = if (isInstalled) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
+                        color = if (isInstalled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
                             text = if (isInstalled) "RUNNING" else "OFF",
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = if (isInstalled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                            color = if (isInstalled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
@@ -249,8 +244,10 @@ fun TemplateCard(
 
             Button(
                 onClick = onToggle,
-                modifier = Modifier.fillMaxWidth().height(32.dp),
-                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(32.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isInstalled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
                     contentColor = if (isInstalled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary
@@ -258,8 +255,8 @@ fun TemplateCard(
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Text(
-                    text = if (isInstalled) "Stop App" else "One-Tap Deploy",
-                    style = MaterialTheme.typography.labelSmall
+                    text = if (isInstalled) "Stop Space" else "1-Tap Deploy",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                 )
             }
         }

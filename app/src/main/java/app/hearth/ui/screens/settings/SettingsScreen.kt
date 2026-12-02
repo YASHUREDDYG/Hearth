@@ -1,7 +1,10 @@
 package app.hearth.ui.screens.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.*
@@ -10,10 +13,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import app.hearth.core.model.AlertChannel
 import app.hearth.core.model.AlertConfig
 import app.hearth.core.model.BackupFrequency
@@ -24,7 +28,6 @@ import app.hearth.core.model.SnapshotConfig
 import app.hearth.ui.components.HearthCard
 import app.hearth.ui.components.HearthChip
 import app.hearth.ui.theme.HearthTheme
-import androidx.hilt.navigation.compose.hiltViewModel
 import kotlin.math.roundToInt
 
 @Composable
@@ -74,7 +77,7 @@ fun SettingsScreenContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
@@ -86,14 +89,16 @@ fun SettingsScreenContent(
                 Column {
                     Text(
                         text = "System Settings",
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 4.dp)
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Configure hardware protection, backup vault, and notification alerts.",
+                        text = "Hardware protection, alerts, root controls & system credits.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
 
@@ -105,40 +110,38 @@ fun SettingsScreenContent(
             }
         }
 
-        // ROOT BATTERY CONTROL STATUS CARD
+        // 1. ROOT SU HARDWARE CONTROLS CARD
         item {
             HearthCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     SectionHeader(
                         icon = Icons.Rounded.DeveloperMode,
-                        title = "Root SU Hardware Battery Sentry"
+                        title = "Root SU Hardware Controls"
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = if (isRooted) "Direct Sysfs Hardware Control: ACTIVE" else "Direct Sysfs Hardware Control: UNROOTED (Fallback Mode)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        text = if (isRooted) "Sysfs Hardware Direct Control: ACTIVE" else "Sysfs Hardware Direct Control: UNROOTED (Fallback Mode)",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
                         color = if (isRooted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Sysfs Node: /sys/class/power_supply/battery/charging_enabled",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.outline
+                        text = "Node: /sys/class/power_supply/battery/charging_enabled",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.secondary
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
                         text = if (isRooted)
-                            "When battery charge limit (${sentryConfig.targetThresholdPercent}%) or thermal limit is reached, Hearth directly writes to Linux kernel sysfs nodes via SU root shell to halt physical battery charging."
+                            "When charge limit (${sentryConfig.targetThresholdPercent}%) or thermal limit is reached, Hearth directly writes to Linux kernel sysfs nodes via SU root shell to halt battery charging."
                         else
-                            "Device is not rooted. Hearth uses smart plug webhooks and notification alerts as fallback protection.",
+                            "Device is not rooted. Hearth uses smart plug webhooks and notification alerts as fallback hardware protection.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -146,13 +149,13 @@ fun SettingsScreenContent(
             }
         }
 
-        // 1. SMART BATTERY & THERMAL SENTRY SETTINGS
+        // 2. BATTERY & THERMAL SENTRY LIMITS CARD (50%-95% SLIDER)
         item {
             HearthCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     SectionHeader(
                         icon = Icons.Rounded.BatteryChargingFull,
-                        title = "Smart Battery & Thermal Sentry"
+                        title = "Battery & Thermal Sentry Limits"
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -163,16 +166,29 @@ fun SettingsScreenContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Target Charge Limit (${sentryConfig.targetThresholdPercent}%)", style = MaterialTheme.typography.titleMedium)
-                            Text("Prevents battery swelling by halting charge", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = "Target Charge Limit (${sentryConfig.targetThresholdPercent}%)",
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                text = "Halts charging to prevent swelling (50% - 95%)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Slider(
                         value = sentryConfig.targetThresholdPercent.toFloat(),
                         onValueChange = { onUpdateSentryConfig(sentryConfig.copy(targetThresholdPercent = it.roundToInt())) },
                         valueRange = 50f..95f,
-                        steps = 8
+                        steps = 8,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
+                        )
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -183,19 +199,32 @@ fun SettingsScreenContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Max Thermal Limit (%.0f°C)".format(sentryConfig.maxTempCelsius), style = MaterialTheme.typography.titleMedium)
-                            Text("Triggers thermal throttling on overheat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = "Max Thermal Limit (%.0f°C)".format(sentryConfig.maxTempCelsius),
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                text = "Triggers thermal throttling on overheat",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Slider(
                         value = sentryConfig.maxTempCelsius,
                         onValueChange = { onUpdateSentryConfig(sentryConfig.copy(maxTempCelsius = (it * 10).roundToInt() / 10f)) },
                         valueRange = 38f..55f,
-                        steps = 16
+                        steps = 16,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
+                        )
                     )
 
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outline)
 
                     SettingToggleRow(
                         title = "Enable Battery Protection",
@@ -216,13 +245,13 @@ fun SettingsScreenContent(
             }
         }
 
-        // 2. HEALTH ALERTS (TELEGRAM / WEBHOOK) SETTINGS
+        // 3. TELEGRAM BOT & WEBHOOK ALERTS CARD
         item {
             HearthCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     SectionHeader(
                         icon = Icons.Rounded.NotificationsActive,
-                        title = "Server Health Alerts (Telegram / Webhook)"
+                        title = "Telegram Bot & Webhook Alerts"
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -242,7 +271,8 @@ fun SettingsScreenContent(
                         label = { Text("Webhook URL") },
                         placeholder = { Text("https://hooks.slack.com/services/...") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -253,7 +283,8 @@ fun SettingsScreenContent(
                         label = { Text("Telegram Bot Token") },
                         placeholder = { Text("123456789:ABCdefGhIJKlmNoPQ...") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -264,12 +295,13 @@ fun SettingsScreenContent(
                         label = { Text("Telegram Chat ID") },
                         placeholder = { Text("-100123456789") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Text("Alert Channels", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Alert Channels", style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold))
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -288,7 +320,8 @@ fun SettingsScreenContent(
                                         alertConfig.enabledChannels - channel
                                     }
                                     onUpdateAlertConfig(alertConfig.copy(enabledChannels = newChannels))
-                                }
+                                },
+                                colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
@@ -307,11 +340,12 @@ fun SettingsScreenContent(
 
                     Button(
                         onClick = onSendTestAlert,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CircleShape
                     ) {
                         Icon(imageVector = Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Send Test Notification Alert")
+                        Text("Send Test Notification Alert", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     }
 
                     if (testAlertStatus != null) {
@@ -328,14 +362,14 @@ fun SettingsScreenContent(
                         Text(
                             text = "Dispatched $alertHistoryCount alert event(s) in current session.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
             }
         }
 
-        // 3. SCHEDULED SNAPSHOT VAULT SETTINGS
+        // 4. SCHEDULED SNAPSHOT VAULT SETTINGS CARD
         item {
             HearthCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp)) {
@@ -355,25 +389,27 @@ fun SettingsScreenContent(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Text("Backup Target", style = MaterialTheme.typography.titleMedium)
+                    Text("Backup Target", style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold))
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = snapshotConfig.backupTarget == BackupTarget.LOCAL,
                             onClick = { onUpdateSnapshotConfig(snapshotConfig.copy(backupTarget = BackupTarget.LOCAL)) },
-                            label = { Text("Local Storage") }
+                            label = { Text("Local Storage") },
+                            shape = CircleShape
                         )
                         FilterChip(
                             selected = snapshotConfig.backupTarget == BackupTarget.REMOTE_CLOUD,
                             onClick = { onUpdateSnapshotConfig(snapshotConfig.copy(backupTarget = BackupTarget.REMOTE_CLOUD)) },
-                            label = { Text("Remote Cloud") }
+                            label = { Text("Remote Cloud") },
+                            shape = CircleShape
                         )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Text("Backup Schedule", style = MaterialTheme.typography.titleMedium)
+                    Text("Backup Schedule", style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold))
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -381,10 +417,43 @@ fun SettingsScreenContent(
                             FilterChip(
                                 selected = snapshotConfig.frequency == freq,
                                 onClick = { onUpdateSnapshotConfig(snapshotConfig.copy(frequency = freq)) },
-                                label = { Text(freq.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                                label = { Text(freq.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                shape = CircleShape
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // 5. ABOUT SECTION WITH GPL-3.0 HOMEDROID CREDIT
+        item {
+            HearthCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    SectionHeader(
+                        icon = Icons.Rounded.Info,
+                        title = "About Hearth"
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "Hearth Home Server Manager v1.0",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Licensed under GNU General Public License v3.0 (GPL-3.0)",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Includes credits and code adapted from Homedroid GPL-3.0 Android project. Powered by embedded Alpine Linux proot, real ProcessBuilder shell engines, and on-device neural AI models.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 }
             }
         }
@@ -403,8 +472,11 @@ fun SectionHeader(icon: ImageVector, title: String) {
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold
+            ),
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -422,11 +494,26 @@ fun SettingToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
         }
         Spacer(modifier = Modifier.width(16.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary
+            )
+        )
     }
 }
 

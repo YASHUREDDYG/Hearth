@@ -1,5 +1,6 @@
 package app.hearth.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,14 +59,13 @@ fun TerminalScreenContent(
     val listState = rememberLazyListState()
 
     val quickCommands = listOf(
-        "id",
-        "ls -la",
+        "neofetch",
+        "top",
         "df -h",
+        "ip addr",
+        "sshd restart",
+        "id",
         "free -m",
-        "su -c id",
-        "iptables -L",
-        "dmesg | tail -n 20",
-        "mount",
         "cat /proc/meminfo"
     )
 
@@ -82,7 +82,7 @@ fun TerminalScreenContent(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Terminal PTY Console",
+                                text = "Terminal Console",
                                 style = MaterialTheme.typography.titleLarge.copy(
                                     fontFamily = FontFamily.Serif,
                                     fontWeight = FontWeight.Bold
@@ -94,14 +94,14 @@ fun TerminalScreenContent(
                             ) {
                                 Text(
                                     text = if (useRoot) "ROOT [su]" else "USER [sh]",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
                                     color = if (useRoot) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
                         Text(
-                            text = if (useRoot) "root@hearth-device • Direct SU ProcessBuilder Shell" else "user@hearth-device • Standard ProcessBuilder Shell",
+                            text = if (useRoot) "root@hearth:~# • ProcessBuilder Direct Root Shell" else "user@hearth:~$ • ProcessBuilder Standard Shell",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -111,7 +111,7 @@ fun TerminalScreenContent(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
                         Text(
                             text = "Root SU",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -141,60 +141,81 @@ fun TerminalScreenContent(
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            // Quick Command Scroll Bar
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(quickCommands) { cmd ->
-                    Surface(
-                        onClick = {
-                            onExecuteCommand(cmd)
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // Quick Command Chips Row
+            Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                Text(
+                    text = "QUICK COMMAND CHIPS",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(quickCommands) { cmd ->
+                        Surface(
+                            onClick = {
+                                onExecuteCommand(cmd)
+                            },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Terminal,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = cmd,
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Terminal,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = cmd,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Dark JetBrains Mono Terminal Window
+            // Dark JetBrains Mono Terminal Window (#1F1E1D)
             Surface(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF1E1E1E),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF333333))
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF1F1E1D),
+                border = BorderStroke(1.dp, Color(0xFF383532))
             ) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(12.dp),
+                        .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    item {
+                        Text(
+                            text = if (useRoot) "root@hearth:~# systemctl status hearth" else "user@hearth:~$ hearth-cli status",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color(0xFFC96442)
+                        )
+                    }
+
                     items(outputLines) { line ->
                         Text(
                             text = line.text,
@@ -204,23 +225,23 @@ fun TerminalScreenContent(
                                 lineHeight = 18.sp
                             ),
                             color = when {
-                                line.isError -> Color(0xFFF44336)
-                                line.text.startsWith("root@") || line.text.startsWith("#") || line.text.startsWith("$") -> Color(0xFF4CAF50)
-                                line.text.startsWith("OS:") || line.text.startsWith("Kernel:") -> Color(0xFF00BCD4)
-                                line.text.startsWith("[SYSTEM]") -> Color(0xFFFF9800)
-                                else -> Color(0xFFE0E0E0)
+                                line.isError -> Color(0xFFE57373)
+                                line.text.startsWith("root@") || line.text.startsWith("#") -> Color(0xFF81C784)
+                                line.text.startsWith("user@") || line.text.startsWith("$") -> Color(0xFF64B5F6)
+                                line.text.startsWith("[SYSTEM]") -> Color(0xFFFFB74D)
+                                else -> Color(0xFFE0DCD6)
                             }
                         )
                     }
                 }
             }
 
-            // Command Input Bar
+            // Command Input Bar with Warm Prompt Text
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 2.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Row(
                     modifier = Modifier
@@ -230,8 +251,8 @@ fun TerminalScreenContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (useRoot) "#" else "$",
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        text = if (useRoot) "root@hearth:~#" else "user@hearth:~$",
+                        style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold
                         ),
@@ -244,15 +265,18 @@ fun TerminalScreenContent(
                         modifier = Modifier.weight(1f),
                         placeholder = {
                             Text(
-                                if (useRoot) "Enter root command (su -c)..." else "Enter terminal command...",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                                if (useRoot) "Enter root command..." else "Enter command...",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         },
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                         shape = RoundedCornerShape(20.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            focusedContainerColor = MaterialTheme.colorScheme.background,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.background
                         ),
                         singleLine = true
                     )
@@ -288,8 +312,8 @@ fun TerminalScreenPreview() {
     HearthTheme {
         TerminalScreenContent(
             outputLines = listOf(
-                TerminalOutputLine("Hearth Real ProcessBuilder Terminal Engine [v1.0]"),
-                TerminalOutputLine("root@hearth-device:~# id"),
+                TerminalOutputLine("Hearth ProcessBuilder Console [v1.0]"),
+                TerminalOutputLine("root@hearth:~# id"),
                 TerminalOutputLine("uid=0(root) gid=0(root) groups=0(root)")
             ),
             useRoot = true,
