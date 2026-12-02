@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.VpnKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hearth.core.model.AppTemplate
+import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.ProotAlpineManager
 import app.hearth.server.manager.SshSftpServerManager
@@ -35,13 +36,19 @@ class SpacesViewModel @Inject constructor(
     private val sshManager: SshSftpServerManager,
     private val tunnelManager: TunnelManager,
     private val webDeployManager: WebDeployManager,
-    private val templateDeploymentRepository: TemplateDeploymentRepository
+    private val templateDeploymentRepository: TemplateDeploymentRepository,
+    private val hardwareTelemetryManager: HardwareTelemetryManager
 ) : ViewModel() {
 
     val templates: StateFlow<List<AppTemplate>> = templateDeploymentRepository.templates
 
     private val _services = MutableStateFlow<List<ServiceControlItem>>(emptyList())
     val services: StateFlow<List<ServiceControlItem>> = _services.asStateFlow()
+
+    val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
+    val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }
+    val port: Int get() = try { httpServer.port } catch (_: Exception) { 8080 }
+    val deviceIp: String get() = try { hardwareTelemetryManager.getLatestTelemetry().deviceIp } catch (_: Exception) { "192.168.1.100" }
 
     init {
         updateServicesList()
@@ -128,6 +135,19 @@ class SpacesViewModel @Inject constructor(
                 )
             )
             _services.value = list
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun toggleServer(enable: Boolean) {
+        try {
+            if (enable) {
+                HearthServerService.startService(context)
+            } else {
+                HearthServerService.stopService(context)
+            }
+            updateServicesList()
         } catch (e: Exception) {
             e.printStackTrace()
         }

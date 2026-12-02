@@ -31,6 +31,7 @@ import app.hearth.core.telemetry.SystemTelemetry
 import app.hearth.ui.components.HearthCard
 import app.hearth.ui.components.HearthChip
 import app.hearth.ui.components.HearthGauge
+import app.hearth.ui.components.HearthServerEngineCard
 import app.hearth.ui.theme.HearthTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,12 +54,14 @@ fun HomeScreen(
         telemetry = telemetry,
         isServerRunning = viewModel.isServerRunning,
         sessionPin = viewModel.sessionPin,
+        port = viewModel.port,
         templates = templates,
         snapshots = snapshots,
         isRooted = isRooted,
         onToggleUserRole = viewModel::toggleUserRole,
         onToggleTemplate = viewModel::toggleTemplate,
-        onCreateSnapshot = viewModel::createSnapshot
+        onCreateSnapshot = viewModel::createSnapshot,
+        onToggleServer = viewModel::toggleServer
     )
 }
 
@@ -69,12 +72,14 @@ fun HomeScreenContent(
     telemetry: SystemTelemetry,
     isServerRunning: Boolean,
     sessionPin: String,
+    port: Int = 8080,
     templates: List<AppTemplate>,
     snapshots: List<Snapshot>,
     isRooted: Boolean = false,
     onToggleUserRole: () -> Unit,
     onToggleTemplate: (String) -> Unit,
-    onCreateSnapshot: () -> Unit
+    onCreateSnapshot: () -> Unit,
+    onToggleServer: (Boolean) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -140,13 +145,14 @@ fun HomeScreenContent(
         }
 
         if (userRole == UserRole.ADMIN) {
-            // HERO SERVER STATUS CARD with live liquid battery & storage gauges
+            // HERO HEARTH SERVER ENGINE TOGGLE CARD
             item {
-                HeroServerStatusCard(
-                    telemetry = telemetry,
-                    batteryState = batteryState,
+                HearthServerEngineCard(
                     isServerRunning = isServerRunning,
-                    sessionPin = sessionPin
+                    deviceIp = telemetry.deviceIp,
+                    port = port,
+                    sessionPin = sessionPin,
+                    onToggleServer = onToggleServer
                 )
             }
 
@@ -239,133 +245,6 @@ fun HomeScreenContent(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         onColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun HeroServerStatusCard(
-    telemetry: SystemTelemetry,
-    batteryState: BatteryThermalState,
-    isServerRunning: Boolean,
-    sessionPin: String
-) {
-    val batteryColor = when (batteryState.safetyStatus) {
-        SafetyStatus.NORMAL -> MaterialTheme.colorScheme.primary
-        SafetyStatus.WARNING -> Color(0xFFFF9800)
-        SafetyStatus.CRITICAL -> MaterialTheme.colorScheme.error
-    }
-
-    val storageRatio = if (telemetry.totalStorageBytes > 0) {
-        ((telemetry.totalStorageBytes - telemetry.usableStorageBytes).toFloat() / telemetry.totalStorageBytes.toFloat()).coerceIn(0f, 1f)
-    } else 0.45f
-
-    HearthCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Dns,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Text(
-                        text = "Hearth Server Node",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                HearthChip(
-                    text = if (isServerRunning) "RUNNING" else "STOPPED",
-                    containerColor = if (isServerRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = if (isServerRunning) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "http://${telemetry.deviceIp}:8080",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
-                    ),
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Session PIN: $sessionPin",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        text = "Proot Alpine Linux v3.20",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Liquid Battery & Storage Gauge Dual Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    HearthGauge(
-                        percentage = (batteryState.batteryLevel / 100f).coerceIn(0f, 1f),
-                        modifier = Modifier.size(80.dp),
-                        waveColor = batteryColor,
-                        backgroundColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "${batteryState.batteryLevel}% Liquid Charge",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Target: ${batteryState.chargeLimitPercent}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    HearthGauge(
-                        percentage = storageRatio,
-                        modifier = Modifier.size(80.dp),
-                        waveColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                        backgroundColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "${telemetry.usableStorageBytes / (1024 * 1024 * 1024)} GB Free",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Storage Gauge",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }

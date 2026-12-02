@@ -4,6 +4,7 @@ import android.content.Context
 import app.hearth.ai.OnDeviceAiEngine
 import app.hearth.core.root.RootShellManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
+import app.hearth.server.db.HearthDatabaseManager
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
 import app.hearth.server.manager.ProotAlpineManager
@@ -26,6 +27,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object ServerModule {
+
+    @Provides
+    @Singleton
+    fun provideHearthDatabaseManager(
+        @ApplicationContext context: Context
+    ): HearthDatabaseManager = HearthDatabaseManager(context)
 
     @Provides
     @Singleton
@@ -95,9 +102,10 @@ object ServerModule {
         tunnelManager: TunnelManager,
         webDeployManager: WebDeployManager,
         aiEngine: OnDeviceAiEngine,
-        rootShellManager: RootShellManager
+        rootShellManager: RootShellManager,
+        databaseManager: HearthDatabaseManager
     ): HearthHttpServer = HearthHttpServer(
         context, telemetryManager, shellEngine, alpineManager,
-        sshManager, tunnelManager, webDeployManager, aiEngine, rootShellManager
+        sshManager, tunnelManager, webDeployManager, aiEngine, rootShellManager, databaseManager
     )
 }

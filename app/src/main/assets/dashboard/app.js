@@ -1,20 +1,26 @@
 /**
  * HEARTH CLEAN-ROOM DASHBOARD INTERACTIVE SCRIPT
- * Implements Command Palette (Ctrl+K), Secure Fetch Wrapper with CSRF,
- * Liquid Wave Gauge Rendering, Live Pulse Telemetry Charts, and Command Terminal.
+ * Implements Web PIN Login (/api/login), Real-time Telemetry,
+ * Firebase-Alternative REST Database Inspector (/api/db/*),
+ * AI Chat Engine, and Interactive Shell Terminal.
  */
 
 (function () {
   'use strict';
 
   // --------------------------------------------------------------------------
-  // 1. STATE & CONSTANTS
+  // 1. STATE & AUTH MANAGEMENT
   // --------------------------------------------------------------------------
   const state = {
     theme: localStorage.getItem('hearth-theme') || 'light',
     activeView: 'home',
     sidebarExpanded: true,
     csrfToken: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || 'default_csrf_token',
+    token: localStorage.getItem('hearth_session_token') || '',
+    pin: localStorage.getItem('hearth_session_pin') || '',
+    deviceIp: '192.168.1.100',
+    port: 8080,
+    activeCollection: 'devices',
     gauges: {
       battery: { value: 78, waveOffset: 0 },
       storage: { value: 36, waveOffset: 0.5 }
@@ -26,14 +32,19 @@
   };
 
   // --------------------------------------------------------------------------
-  // 2. SECURE FETCH WRAPPER (CSRF Token & Auth Headers)
+  // 2. SECURE FETCH WRAPPER (Auth Headers & 401 Handling)
   // --------------------------------------------------------------------------
   async function secureFetch(url, options = {}) {
+    const authHeaderValue = state.token || state.pin;
     const defaultHeaders = {
       'Content-Type': 'application/json',
       'X-CSRF-Token': state.csrfToken,
       'X-Requested-With': 'XMLHttpRequest'
     };
+
+    if (authHeaderValue) {
+      defaultHeaders['X-Hearth-Auth'] = authHeaderValue;
+    }
 
     const mergedOptions = {
       ...options,
@@ -45,113 +56,81 @@
 
     try {
       const response = await fetch(url, mergedOptions);
-      if (response.status === 401 || response.status === 403) {
-        console.warn('[Hearth Security] Unauthorized or invalid CSRF token.');
+      if ((response.status === 401 || response.status === 403) && !url.includes('/api/login')) {
+        console.warn('[Hearth Auth] Session unauthorized or expired. Opening login overlay.');
+        showLoginOverlay();
       }
       return response;
     } catch (error) {
-      console.error('[Hearth Security] Secure fetch error:', error);
+      console.error('[Hearth Network] Fetch error:', error);
       throw error;
     }
   }
 
-  // Expose secureFetch globally for modules if needed
   window.secureFetch = secureFetch;
 
   // --------------------------------------------------------------------------
-  // 3. COMMAND PALETTE (Ctrl+K / Cmd+K) & DIALOG CONTROLLER
+  // 3. LOGIN & AUTHENTICATION OVERLAY
   // --------------------------------------------------------------------------
-  const cmdDialog = document.getElementById('command-palette-dialog');
-  const paletteInput = document.getElementById('palette-input');
-  const paletteResults = document.getElementById('palette-results');
-  const cmdTriggerBtn = document.getElementById('cmd-palette-btn');
+  const loginOverlay = document.getElementById('login-overlay');
+  const loginForm = document.getElementById('login-form');
+  const loginPinInput = document.getElementById('login-pin-input');
+  const loginErrorMsg = document.getElementById('login-error-msg');
+  const logoutBtn = document.getElementById('logout-btn');
 
-  function openCommandPalette() {
-    if (cmdDialog && typeof cmdDialog.showModal === 'function') {
-      cmdDialog.showModal();
-      paletteInput.value = '';
-      paletteInput.focus();
-      filterPaletteItems('');
-    }
+  function showLoginOverlay() {
+    if (loginOverlay) loginOverlay.classList.remove('hidden');
   }
 
-  function closeCommandPalette() {
-    if (cmdDialog && typeof cmdDialog.close === 'function') {
-      cmdDialog.close();
-    }
+  function hideLoginOverlay() {
+    if (loginOverlay) loginOverlay.classList.add('hidden');
   }
 
-  // Keyboard Event Listener for Ctrl+K / Cmd+K
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      if (cmdDialog?.open) {
-        closeCommandPalette();
+  loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pin = loginPinInput?.value.trim();
+    if (!pin) return;
+
+    if (loginErrorMsg) loginErrorMsg.classList.add('hidden');
+
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pin })
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        state.token = data.token;
+        state.pin = data.pin || pin;
+        localStorage.setItem('hearth_session_token', data.token);
+        localStorage.setItem('hearth_session_pin', state.pin);
+
+        hideLoginOverlay();
+        loginPinInput.value = '';
+        loadDashboardData();
       } else {
-        openCommandPalette();
-      }
-    } else if (e.key === 'Escape' && cmdDialog?.open) {
-      closeCommandPalette();
-    }
-  });
-
-  cmdTriggerBtn?.addEventListener('click', openCommandPalette);
-
-  // Close palette when clicking backdrop
-  cmdDialog?.addEventListener('click', (e) => {
-    const rect = cmdDialog.getBoundingClientRect();
-    const isInDialog = (
-      rect.top <= e.clientY && e.clientY <= rect.bottom &&
-      rect.left <= e.clientX && e.clientX <= rect.right
-    );
-    if (!isInDialog) {
-      closeCommandPalette();
-    }
-  });
-
-  // Filter Palette Items
-  paletteInput?.addEventListener('input', (e) => {
-    filterPaletteItems(e.target.value.toLowerCase().trim());
-  });
-
-  function filterPaletteItems(query) {
-    const items = paletteResults?.querySelectorAll('.palette-item') || [];
-    let hasMatch = false;
-
-    items.forEach((item, index) => {
-      const text = item.textContent?.toLowerCase() || '';
-      if (!query || text.includes(query)) {
-        item.classList.remove('hidden');
-        if (!hasMatch) {
-          item.classList.add('active');
-          hasMatch = true;
-        } else {
-          item.classList.remove('active');
+        if (loginErrorMsg) {
+          loginErrorMsg.textContent = data.error || 'Invalid 6-Digit Session PIN. Check device screen.';
+          loginErrorMsg.classList.remove('hidden');
         }
-      } else {
-        item.classList.add('hidden');
-        item.classList.remove('active');
       }
-    });
-  }
-
-  // Execute Palette Action
-  paletteResults?.addEventListener('click', (e) => {
-    const item = e.target.closest('.palette-item');
-    if (!item) return;
-
-    const action = item.getAttribute('data-action');
-    const target = item.getAttribute('data-target');
-
-    closeCommandPalette();
-
-    if (action === 'nav' && target) {
-      switchView(target);
-    } else if (action === 'theme') {
-      toggleTheme();
-    } else if (action === 'refresh') {
-      refreshTelemetry();
+    } catch (err) {
+      if (loginErrorMsg) {
+        loginErrorMsg.textContent = 'Connection error. Ensure Hearth server is running.';
+        loginErrorMsg.classList.remove('hidden');
+      }
     }
+  });
+
+  logoutBtn?.addEventListener('click', () => {
+    localStorage.removeItem('hearth_session_token');
+    localStorage.removeItem('hearth_session_pin');
+    state.token = '';
+    state.pin = '';
+    showLoginOverlay();
   });
 
   // --------------------------------------------------------------------------
@@ -181,17 +160,22 @@
       }
     });
 
+    if (viewId === 'database') {
+      fetchDbCollections();
+    } else if (viewId === 'spaces') {
+      fetchSpaces();
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   navLinks.forEach(link => {
-    link.addEventListener('click', (e) => {
+    link.addEventListener('click', () => {
       const target = link.getAttribute('data-target');
       if (target) switchView(target);
     });
   });
 
-  // Sidebar Toggle
   sidebarToggleBtn?.addEventListener('click', () => {
     state.sidebarExpanded = !state.sidebarExpanded;
     if (sidebar) {
@@ -200,7 +184,7 @@
   });
 
   // --------------------------------------------------------------------------
-  // 5. THEME SWITCHER (Warm Paper Light / Dark)
+  // 5. THEME SWITCHER
   // --------------------------------------------------------------------------
   const themeToggleBtn = document.getElementById('theme-toggle');
   const iconSun = document.getElementById('theme-icon-sun');
@@ -229,310 +213,367 @@
   applyTheme(state.theme);
 
   // --------------------------------------------------------------------------
-  // 6. LIQUID WAVE GAUGE CANVAS RENDERER (Matching HearthGauge)
+  // 6. REAL TELEMETRY DATA FETCHING (/api/status)
   // --------------------------------------------------------------------------
-  function drawLiquidGauge(canvasId, percentage, waveOffset, accentColor = '#C96442') {
-    const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+  async function fetchStatus() {
+    try {
+      const res = await secureFetch('/api/status');
+      if (!res.ok) return;
 
-    const width = canvas.width;
-    const height = canvas.height;
-    const radius = width / 2 - 8;
-    const centerX = width / 2;
-    const centerY = height / 2;
+      const data = await res.json();
+      state.deviceIp = data.deviceIp || state.deviceIp;
+      state.pin = data.sessionPin || state.pin;
 
-    ctx.clearRect(0, 0, width, height);
+      const batEl = document.getElementById('battery-value');
+      const tempEl = document.getElementById('temp-value');
+      const storageEl = document.getElementById('storage-value');
+      const storageTotalEl = document.getElementById('storage-total');
+      const ipEl = document.getElementById('ip-value');
+      const pinEl = document.getElementById('pin-value');
+      const headerUptime = document.getElementById('header-uptime');
+      const sidebarIp = document.getElementById('sidebar-ip');
+      const sidebarPin = document.getElementById('sidebar-pin');
 
-    // 1. Draw Gauge Background Circle
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    ctx.fillStyle = state.theme === 'dark' ? '#2A2926' : '#F4F2EC';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = state.theme === 'dark' ? '#383632' : '#E6E3D8';
-    ctx.stroke();
+      if (batEl) batEl.textContent = `${data.batteryLevel}%`;
+      if (tempEl) tempEl.textContent = `${data.temperatureCelsius.toFixed(1)}°C`;
 
-    // 2. Clip Region inside Gauge Circle
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius - 2, 0, Math.PI * 2);
-    ctx.clip();
+      const usableGb = (data.usableStorageBytes / (1024 * 1024 * 1024)).toFixed(1);
+      const totalGb = (data.totalStorageBytes / (1024 * 1024 * 1024)).toFixed(1);
 
-    // 3. Compute Water Height Level
-    const fillPercent = Math.min(Math.max(percentage, 0), 100);
-    const fillHeight = (fillPercent / 100) * (radius * 2);
-    const waterY = centerY + radius - fillHeight;
+      if (storageEl) storageEl.textContent = `${usableGb} GB`;
+      if (storageTotalEl) storageTotalEl.textContent = `of ${totalGb} GB total`;
 
-    // 4. Draw Animated Sine Wave Liquid Fill
-    ctx.beginPath();
-    const waveAmplitude = 6;
-    const waveFrequency = 0.04;
+      if (ipEl) ipEl.textContent = data.deviceIp || '192.168.1.100';
+      if (pinEl) pinEl.textContent = `Session PIN: ${data.sessionPin || '******'}`;
+      if (headerUptime) headerUptime.textContent = `Server: ${data.serverStatus || 'RUNNING'}`;
 
-    ctx.moveTo(centerX - radius, height);
+      if (sidebarIp) sidebarIp.textContent = `IP: ${data.deviceIp || '192.168.1.100'}`;
+      if (sidebarPin) sidebarPin.textContent = `PIN: ${data.sessionPin || '******'}`;
 
-    for (let x = centerX - radius; x <= centerX + radius; x += 2) {
-      const y = waterY + Math.sin((x + waveOffset * 50) * waveFrequency) * waveAmplitude;
-      ctx.lineTo(x, y);
+      state.gauges.battery.value = data.batteryLevel || 78;
+
+      hideLoginOverlay();
+    } catch (e) {
+      console.warn('[Hearth Telemetry] Error polling status:', e);
     }
-
-    ctx.lineTo(centerX + radius, height);
-    ctx.lineTo(centerX - radius, height);
-    ctx.closePath();
-
-    // Liquid Gradient Fill
-    const gradient = ctx.createLinearGradient(0, waterY, 0, height);
-    gradient.addColorStop(0, accentColor);
-    gradient.addColorStop(1, state.theme === 'dark' ? '#B5573A' : '#E07A57');
-    ctx.fillStyle = gradient;
-    ctx.globalAlpha = 0.85;
-    ctx.fill();
-    ctx.restore();
-
-    // 5. Center Text (Percentage Value)
-    ctx.fillStyle = state.theme === 'dark' ? '#F5F3ED' : '#1F1E1D';
-    ctx.font = '700 28px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${Math.round(percentage)}%`, centerX, centerY);
   }
 
-  // Gauge Animation Loop
-  function animateGauges() {
-    state.gauges.battery.waveOffset += 0.08;
-    state.gauges.storage.waveOffset += 0.06;
-
-    drawLiquidGauge('battery-gauge', state.gauges.battery.value, state.gauges.battery.waveOffset, '#5E8C6A');
-    drawLiquidGauge('storage-gauge', state.gauges.storage.value, state.gauges.storage.waveOffset, '#C96442');
-
-    requestAnimationFrame(animateGauges);
-  }
-  requestAnimationFrame(animateGauges);
-
   // --------------------------------------------------------------------------
-  // 7. PULSE REAL-TIME TELEMETRY CHARTS RENDERER
+  // 7. HEARTH REST DATABASE (FIREBASE ALT) FETCH & CRUD (/api/db/*)
   // --------------------------------------------------------------------------
-  function drawPulseChart() {
-    const canvas = document.getElementById('pulse-chart-canvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+  const dbCollectionsList = document.getElementById('db-collections-list');
+  const dbDocumentsList = document.getElementById('db-documents-list');
+  const dbActiveTitle = document.getElementById('db-active-collection-title');
+  const dbDocCountBadge = document.getElementById('db-doc-count-badge');
+  const dbInsertForm = document.getElementById('db-insert-form');
+  const dbInputCollection = document.getElementById('db-input-collection');
+  const dbInputJson = document.getElementById('db-input-json');
+  const dbSnippetText = document.getElementById('db-snippet-text');
+  const refreshDbBtn = document.getElementById('refresh-db-btn');
 
-    const width = canvas.width;
-    const height = canvas.height;
+  async function fetchDbCollections() {
+    try {
+      const res = await secureFetch('/api/db');
+      if (!res.ok) return;
 
-    ctx.clearRect(0, 0, width, height);
+      const data = await res.json();
+      const collections = data.collections || [];
 
-    // Grid lines
-    ctx.strokeStyle = state.theme === 'dark' ? '#383632' : '#E6E3D8';
-    ctx.lineWidth = 1;
+      if (dbCollectionsList) {
+        dbCollectionsList.innerHTML = '';
+        if (collections.length === 0) {
+          dbCollectionsList.innerHTML = '<span style="color:#706E6B; font-size:13px;">No collections yet. Create one below.</span>';
+        } else {
+          collections.forEach(col => {
+            const btn = document.createElement('button');
+            btn.className = `db-col-btn ${col === state.activeCollection ? 'active' : ''}`;
+            btn.type = 'button';
+            btn.innerHTML = `<span>📂 ${col}</span>`;
+            btn.addEventListener('click', () => {
+              state.activeCollection = col;
+              fetchDbCollections();
+              fetchDbDocuments(col);
+            });
+            dbCollectionsList.appendChild(btn);
+          });
+        }
+      }
 
-    for (let y = 40; y < height; y += 40) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
+      if (collections.length > 0 && !collections.includes(state.activeCollection)) {
+        state.activeCollection = collections[0];
+      }
+
+      fetchDbDocuments(state.activeCollection);
+    } catch (e) {
+      console.error('[Hearth DB] Error fetching collections:', e);
     }
-
-    // Render CPU Line
-    renderSeries(ctx, state.pulseData.cpu, width, height, '#C96442');
-    // Render Memory Line
-    renderSeries(ctx, state.pulseData.memory, width, height, '#5E8C6A');
   }
 
-  function renderSeries(ctx, data, width, height, color) {
-    ctx.beginPath();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    const step = width / (data.length - 1);
+  async function fetchDbDocuments(collectionName) {
+    if (!collectionName) return;
+    if (dbActiveTitle) dbActiveTitle.textContent = `Collection: '${collectionName}'`;
+    if (dbInputCollection) dbInputCollection.value = collectionName;
 
-    data.forEach((val, i) => {
-      const x = i * step;
-      const y = height - (val / 100) * (height - 40) - 20;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
+    updateApiCodeSnippet(collectionName);
 
-    ctx.stroke();
+    try {
+      const res = await secureFetch(`/api/db/${collectionName}`);
+      if (!res.ok) return;
+
+      const docs = await res.json();
+
+      if (dbDocCountBadge) dbDocCountBadge.textContent = `${docs.length} Docs`;
+
+      if (dbDocumentsList) {
+        dbDocumentsList.innerHTML = '';
+        if (!docs || docs.length === 0) {
+          dbDocumentsList.innerHTML = `<span style="color:#706E6B; font-size:13px;">No documents in '${collectionName}'. Use the form below to insert one.</span>`;
+        } else {
+          docs.forEach(doc => {
+            const card = document.createElement('div');
+            card.className = 'doc-card';
+
+            const docId = doc.id || doc._id || 'unknown';
+            const jsonStr = JSON.stringify(doc, null, 2);
+
+            card.innerHTML = `
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="font-family:monospace; color:#C96442; font-size:12px;">ID: ${docId}</strong>
+                <button class="button button-pill button-secondary delete-doc-btn" style="padding:2px 8px; font-size:11px;">Delete</button>
+              </div>
+              <pre style="margin:0; font-size:11px; font-family:monospace; white-space:pre-wrap; max-height:100px; overflow-y:auto; color:var(--text-primary);">${jsonStr}</pre>
+            `;
+
+            card.querySelector('.delete-doc-btn')?.addEventListener('click', () => {
+              deleteDbDocument(collectionName, docId);
+            });
+
+            dbDocumentsList.appendChild(card);
+          });
+        }
+      }
+    } catch (e) {
+      console.error(`[Hearth DB] Error fetching documents for ${collectionName}:`, e);
+    }
   }
 
-  // Update Telemetry Data Loop
-  setInterval(() => {
-    // Generate organic variations
-    const nextCpu = Math.min(100, Math.max(10, state.pulseData.cpu[state.pulseData.cpu.length - 1] + (Math.random() * 10 - 5)));
-    const nextMem = Math.min(100, Math.max(20, state.pulseData.memory[state.pulseData.memory.length - 1] + (Math.random() * 4 - 2)));
-
-    state.pulseData.cpu.shift();
-    state.pulseData.cpu.push(nextCpu);
-
-    state.pulseData.memory.shift();
-    state.pulseData.memory.push(nextMem);
-
-    drawPulseChart();
-  }, 1000);
-
-  // --------------------------------------------------------------------------
-  // 8. INTERACTIVE COMMAND TERMINAL
-  // --------------------------------------------------------------------------
-  const terminalForm = document.getElementById('terminal-form');
-  const terminalInput = document.getElementById('terminal-input');
-  const terminalOutput = document.getElementById('terminal-output');
-  const clearTermBtn = document.getElementById('clear-term-btn');
-
-  function appendTerminalLine(text, type = 'info') {
-    if (!terminalOutput) return;
-    const line = document.createElement('div');
-    line.className = `term-line ${type}`;
-    line.textContent = text;
-    terminalOutput.appendChild(line);
-    terminalOutput.scrollTop = terminalOutput.scrollHeight;
+  async function deleteDbDocument(collectionName, docId) {
+    try {
+      const res = await secureFetch(`/api/db/${collectionName}/${docId}`, { method: 'DELETE' });
+      if (res.ok) {
+        fetchDbDocuments(collectionName);
+        fetchDbCollections();
+      }
+    } catch (e) {
+      console.error('[Hearth DB] Delete document error:', e);
+    }
   }
 
-  terminalForm?.addEventListener('submit', (e) => {
+  dbInsertForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const cmd = terminalInput?.value.trim();
-    if (!cmd) return;
+    const col = dbInputCollection?.value.trim();
+    const jsonText = dbInputJson?.value.trim();
 
-    appendTerminalLine(`hearth@core:~$ ${cmd}`, 'command');
-    terminalInput.value = '';
+    if (!col || !jsonText) return;
 
-    executeTerminalCommand(cmd);
+    try {
+      JSON.parse(jsonText);
+    } catch (err) {
+      alert('Invalid JSON format. Please ensure valid JSON structure.');
+      return;
+    }
+
+    try {
+      const res = await secureFetch(`/api/db/${col}`, {
+        method: 'POST',
+        body: jsonText
+      });
+
+      if (res.ok) {
+        state.activeCollection = col;
+        dbInputJson.value = '';
+        fetchDbCollections();
+      } else {
+        alert('Failed to insert document.');
+      }
+    } catch (err) {
+      console.error('[Hearth DB] Insert document error:', err);
+    }
   });
 
-  clearTermBtn?.addEventListener('click', () => {
-    if (terminalOutput) terminalOutput.innerHTML = '';
-    appendTerminalLine('Terminal buffer cleared.', 'info');
+  refreshDbBtn?.addEventListener('click', () => {
+    fetchDbCollections();
   });
 
-  function executeTerminalCommand(rawCmd) {
-    const parts = rawCmd.split(' ');
-    const command = parts[0].toLowerCase();
-
-    switch (command) {
-      case 'help':
-        appendTerminalLine('Available Commands:', 'info');
-        appendTerminalLine('  status   - View current system status & uptime', 'info');
-        appendTerminalLine('  spaces   - List registered environment spaces', 'info');
-        appendTerminalLine('  vault    - Show vault lock state & secret metrics', 'info');
-        appendTerminalLine('  pulse    - Echo live telemetry metrics', 'info');
-        appendTerminalLine('  clear    - Clear terminal output window', 'info');
-        break;
-
-      case 'status':
-        appendTerminalLine('SYSTEM STATUS: ONLINE', 'success');
-        appendTerminalLine('Uptime: 14d 06h 42m | Active Clients: 12 | Health: 100%', 'info');
-        break;
-
-      case 'spaces':
-        appendTerminalLine('Living Room (Active) | Study & Lab (Active) | Master Suite (Standby) | Outdoor Deck (Active)', 'info');
-        break;
-
-      case 'vault':
-        appendTerminalLine('Vault: UNLOCKED | Key Algorithm: AES-256-GCM | Secrets: 28 Total', 'success');
-        break;
-
-      case 'pulse':
-        const latestCpu = state.pulseData.cpu[state.pulseData.cpu.length - 1].toFixed(1);
-        const latestMem = state.pulseData.memory[state.pulseData.memory.length - 1].toFixed(1);
-        appendTerminalLine(`CPU Load: ${latestCpu}% | Memory Utilization: ${latestMem}%`, 'info');
-        break;
-
-      case 'clear':
-        if (terminalOutput) terminalOutput.innerHTML = '';
-        break;
-
-      default:
-        appendTerminalLine(`Command not recognized: '${command}'. Type 'help' for options.`, 'error');
-        break;
+  function updateApiCodeSnippet(col) {
+    if (dbSnippetText) {
+      dbSnippetText.textContent = `// Fetch Collection documents over REST
+fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
+  headers: {
+    'X-Hearth-Auth': '${state.pin || 'YOUR_SESSION_PIN'}'
+  }
+})
+  .then(res => res.json())
+  .then(data => console.log('Hearth DB Docs:', data));`;
     }
   }
 
   // --------------------------------------------------------------------------
-  // 9. EVENT LISTENERS & TELEMETRY REFRESH
+  // 8. REAL SPACES FETCHING (/api/spaces)
   // --------------------------------------------------------------------------
-  function refreshTelemetry() {
-    state.gauges.battery.value = Math.floor(65 + Math.random() * 30);
-    state.gauges.storage.value = Math.floor(30 + Math.random() * 20);
-    appendTerminalLine('[Telemetry] Triggered secure metric refresh from server.', 'success');
+  async function fetchSpaces() {
+    const container = document.getElementById('spaces-cards-container');
+    if (!container) return;
+
+    try {
+      const res = await secureFetch('/api/spaces');
+      if (!res.ok) return;
+
+      const data = await res.json();
+      const services = data.services || [];
+
+      container.innerHTML = '';
+      services.forEach(svc => {
+        const card = document.createElement('article');
+        card.className = 'space-card';
+        const isRunning = svc.isRunning;
+
+        card.innerHTML = `
+          <div class="space-header">
+            <span class="space-icon">🖥️</span>
+            <span class="pill-badge ${isRunning ? 'success' : ''}">${isRunning ? 'RUNNING' : 'OFFLINE'}</span>
+          </div>
+          <h3 class="space-title">${svc.name}</h3>
+          <p class="space-meta">${svc.version ? 'Version: ' + svc.version : 'Port: ' + (svc.port || 8080)}</p>
+        `;
+        container.appendChild(card);
+      });
+    } catch (e) {
+      console.error('[Hearth Spaces] Error fetching spaces:', e);
+    }
   }
 
-  document.getElementById('refresh-telemetry-btn')?.addEventListener('click', refreshTelemetry);
-
-  // Copy Vault Secret Buttons
-  document.querySelectorAll('.copy-secret-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const originalText = btn.textContent;
-      btn.textContent = 'Copied!';
-      setTimeout(() => { btn.textContent = originalText; }, 1500);
-    });
-  });
-
-  // Toggle Space Buttons
-  document.querySelectorAll('.toggle-space-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      btn.classList.toggle('button-secondary');
-      btn.classList.toggle('button-primary');
-    });
-  });
-
   // --------------------------------------------------------------------------
-  // 10. AI CHAT & ALPINE CONSOLE HANDLERS
+  // 9. AI CHAT HANDLER (/api/ai/chat)
   // --------------------------------------------------------------------------
   const aiForm = document.getElementById('ai-chat-form');
   const aiInput = document.getElementById('ai-chat-input');
   const aiMessages = document.getElementById('ai-messages');
 
-  aiForm?.addEventListener('submit', (e) => {
+  aiForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const text = aiInput.value.trim();
-    if (!text) return;
+    const promptText = aiInput?.value.trim();
+    if (!promptText) return;
 
     const userDiv = document.createElement('div');
     userDiv.className = 'ai-msg user';
     userDiv.style.cssText = 'background:#C96442; color:#FFFFFF; padding:12px; border-radius:12px; margin-bottom:10px; margin-left:20px;';
-    userDiv.innerHTML = `<strong>You:</strong> <p>${text}</p>`;
-    aiMessages.appendChild(userDiv);
+    userDiv.innerHTML = `<strong>You:</strong> <p>${escapeHtml(promptText)}</p>`;
+    aiMessages?.appendChild(userDiv);
 
     aiInput.value = '';
-    aiMessages.scrollTop = aiMessages.scrollHeight;
+    if (aiMessages) aiMessages.scrollTop = aiMessages.scrollHeight;
 
-    setTimeout(() => {
-      const botDiv = document.createElement('div');
-      botDiv.className = 'ai-msg assistant';
-      botDiv.style.cssText = 'background:#FFFFFF; border:1px solid #E6E3D8; padding:12px; border-radius:12px; margin-bottom:10px;';
-      botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Claude Paper AI:</strong> <p>Hearth AI processing: Request received for "${text}". All Alpine Linux & SSH backend services are operating nominally.</p>`;
-      aiMessages.appendChild(botDiv);
-      aiMessages.scrollTop = aiMessages.scrollHeight;
-    }, 600);
+    const botDiv = document.createElement('div');
+    botDiv.className = 'ai-msg assistant';
+    botDiv.style.cssText = 'background:#FFFFFF; border:1px solid #E6E3D8; padding:12px; border-radius:12px; margin-bottom:10px;';
+    botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong> <p>Thinking...</p>`;
+    aiMessages?.appendChild(botDiv);
+
+    try {
+      const res = await secureFetch('/api/ai/chat', {
+        method: 'POST',
+        body: JSON.stringify({ prompt: promptText })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong> <p>${escapeHtml(data.response || 'No response')}</p>`;
+      } else {
+        botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong> <p>Error generating AI response.</p>`;
+      }
+    } catch (err) {
+      botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong> <p>Network error connecting to Hearth AI.</p>`;
+    }
+
+    if (aiMessages) aiMessages.scrollTop = aiMessages.scrollHeight;
   });
 
+  // --------------------------------------------------------------------------
+  // 10. ALPINE CONSOLE TERMINAL HANDLER (/api/terminal/exec)
+  // --------------------------------------------------------------------------
   const alpineForm = document.getElementById('alpine-term-form');
   const alpineInput = document.getElementById('alpine-term-input');
   const alpineOutput = document.getElementById('alpine-term-output');
 
-  alpineForm?.addEventListener('submit', (e) => {
+  alpineForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const cmd = alpineInput.value.trim();
+    const cmd = alpineInput?.value.trim();
     if (!cmd) return;
 
     const cmdLine = document.createElement('div');
     cmdLine.style.color = '#4CAF50';
     cmdLine.textContent = `root@hearth-alpine:~# ${cmd}`;
-    alpineOutput.appendChild(cmdLine);
+    alpineOutput?.appendChild(cmdLine);
 
     alpineInput.value = '';
 
-    const resLine = document.createElement('div');
-    if (cmd === 'neofetch') {
-      resLine.style.color = '#00BCD4';
-      resLine.innerHTML = 'OS: Alpine Linux v3.20 (aarch64)<br>Kernel: 6.1.0-hearth-proot<br>Uptime: 4h 12m';
-    } else {
-      resLine.textContent = `[OK] Executed '${cmd}' in Alpine proot container (exit code 0)`;
+    try {
+      const res = await secureFetch('/api/terminal/exec', {
+        method: 'POST',
+        body: JSON.stringify({ command: cmd })
+      });
+
+      const resLine = document.createElement('div');
+      if (res.ok) {
+        const data = await res.json();
+        resLine.style.color = '#E0E0E0';
+        resLine.style.whiteSpace = 'pre-wrap';
+        resLine.textContent = data.output || data.stdout || '(no output)';
+      } else {
+        resLine.style.color = '#FF5252';
+        resLine.textContent = `[Error ${res.status}] Failed to execute command`;
+      }
+      alpineOutput?.appendChild(resLine);
+    } catch (err) {
+      const errLine = document.createElement('div');
+      errLine.style.color = '#FF5252';
+      errLine.textContent = `[Network Error] Could not connect to terminal server.`;
+      alpineOutput?.appendChild(errLine);
     }
-    alpineOutput.appendChild(resLine);
+
+    if (alpineOutput) alpineOutput.scrollTop = alpineOutput.scrollHeight;
   });
 
-  console.log('[Hearth Dashboard] Initialized clean-room web dashboard successfully.');
+  function escapeHtml(text) {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // --------------------------------------------------------------------------
+  // 11. INITIALIZATION & REFRESH LOOPS
+  // --------------------------------------------------------------------------
+  function loadDashboardData() {
+    fetchStatus();
+    fetchDbCollections();
+    fetchSpaces();
+  }
+
+  document.getElementById('refresh-telemetry-btn')?.addEventListener('click', fetchStatus);
+
+  // Initial check
+  if (!state.token && !state.pin) {
+    showLoginOverlay();
+  } else {
+    loadDashboardData();
+  }
+
+  // Periodic Telemetry Poll (every 4 seconds)
+  setInterval(() => {
+    if (!loginOverlay || loginOverlay.classList.contains('hidden')) {
+      fetchStatus();
+    }
+  }, 4000);
+
+  console.log('[Hearth Dashboard] Initialized interactive web dashboard with PIN authentication and REST DB.');
 
 })();

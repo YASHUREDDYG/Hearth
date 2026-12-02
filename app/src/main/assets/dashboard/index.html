@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="hearth_csrf_token_placeholder_9f8d7479">
-  <title>Hearth Web Dashboard • Claude Paper Edition</title>
+  <title>Hearth Web Dashboard • Embedded Server Node</title>
 
   <!-- Google Fonts: Warm Paper Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,6 +14,22 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+
+  <!-- HEARTH SERVER LOGIN OVERLAY -->
+  <div id="login-overlay" class="login-overlay hidden">
+    <div class="login-card">
+      <div style="font-size:42px; margin-bottom:12px;">🔥</div>
+      <h2 class="login-title">Hearth Server Engine</h2>
+      <p class="login-subtitle">Enter 6-Digit Server Session PIN from Phone Screen to Access Node</p>
+
+      <form id="login-form">
+        <input type="text" id="login-pin-input" class="login-input" maxlength="6" placeholder="849201" autocomplete="off" required>
+        <button type="submit" class="button button-pill button-primary" style="width:100%; padding:12px; font-weight:bold;">Unlock Server Dashboard</button>
+      </form>
+
+      <div id="login-error-msg" class="login-error-msg hidden"></div>
+    </div>
+  </div>
 
   <!-- Top Application Header -->
   <header class="app-header">
@@ -30,8 +46,8 @@
 
     <div class="header-right">
       <div class="uptime-badge">
-        <span class="status-dot online"></span>
-        <span id="header-uptime">Uptime: 99.98%</span>
+        <span class="status-dot online" id="status-indicator"></span>
+        <span id="header-uptime">Server: RUNNING</span>
       </div>
 
       <button id="cmd-palette-btn" class="cmd-trigger-btn" aria-label="Open Command Palette">
@@ -40,9 +56,11 @@
       </button>
 
       <button id="theme-toggle" class="icon-button" aria-label="Toggle Theme">
-        <svg id="theme-icon-sun" viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zm1.06-12.37l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0zm-12.37 12.37l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0z"/></svg>
+        <svg id="theme-icon-sun" viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zm1.06-12.37l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0zm-12.37 12.37l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39-.39 1.03 0-1.41s-1.03-.39-1.41 0z"/></svg>
         <svg id="theme-icon-moon" viewBox="0 0 24 24" class="icon hidden"><path fill="currentColor" d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
       </button>
+
+      <button id="logout-btn" class="button button-pill button-secondary" style="font-size:12px;">Lock Session</button>
     </div>
   </header>
 
@@ -57,6 +75,12 @@
             <button class="nav-link active" data-target="home">
               <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
               <span>Home Overview</span>
+            </button>
+          </li>
+          <li>
+            <button class="nav-link" data-target="database">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 3C7.58 3 4 4.79 4 7v10c0 2.21 3.58 4 8 4s8-1.79 8-4V7c0-2.21-3.58-4-8-4zm0 2c3.87 0 6 1.3 6 2s-2.13 2-6 2-6-1.3-6-2 2.13-2 6-2zm6 12c0 .7-2.13 2-6 2s-6-1.3-6-2v-2.17c1.37.74 3.53 1.17 6 1.17s4.63-.43 6-1.17V17zm0-5c0 .7-2.13 2-6 2s-6-1.3-6-2V9.83c1.37.74 3.53 1.17 6 1.17s4.63-.43 6-1.17V12z"/></svg>
+              <span>Hearth DB (Firebase Alt)</span>
             </button>
           </li>
           <li>
@@ -107,12 +131,12 @@
       <div class="sidebar-footer">
         <div class="system-status-card">
           <div class="status-header">
-            <span class="status-label">Alpine Proot</span>
-            <span class="pill-badge success">Running</span>
+            <span class="status-label">Node Session</span>
+            <span class="pill-badge success" id="session-badge">Active</span>
           </div>
           <div class="status-meta">
-            <span>SSH Port: 2222</span>
-            <span>Cloudflare: Active</span>
+            <span id="sidebar-ip">IP: Fetching...</span>
+            <span id="sidebar-pin">PIN: ******</span>
           </div>
         </div>
       </div>
@@ -126,7 +150,7 @@
         <header class="section-header">
           <div>
             <h2 class="section-title">Overview</h2>
-            <p class="section-subtitle">Real-time system telemetry and environment health</p>
+            <p class="section-subtitle">Real-time system telemetry and embedded node health</p>
           </div>
           <button id="refresh-telemetry-btn" class="button button-pill button-secondary">
             <span>Refresh</span>
@@ -135,41 +159,89 @@
 
         <div class="metrics-grid">
           <article class="metric-card">
-            <div class="metric-icon-wrapper">⏱️</div>
-            <div class="metric-info">
-              <span class="metric-label">Server Uptime</span>
-              <strong class="metric-value" id="uptime-value">14d 06h 42m</strong>
-              <span class="metric-trend positive">↑ 99.98% reliability</span>
-            </div>
-          </article>
-          <article class="metric-card">
-            <div class="metric-icon-wrapper">🔗</div>
-            <div class="metric-info">
-              <span class="metric-label">SSH Sessions</span>
-              <strong class="metric-value" id="clients-value">2 Active</strong>
-              <span class="metric-trend neutral">Port 2222</span>
-            </div>
-          </article>
-          <article class="metric-card">
-            <div class="metric-icon-wrapper">🔒</div>
-            <div class="metric-info">
-              <span class="metric-label">Cloudflare Tunnel</span>
-              <strong class="metric-value">Active</strong>
-              <span class="metric-trend positive">hearth-edge.trycloudflare.com</span>
-            </div>
-          </article>
-          <article class="metric-card">
             <div class="metric-icon-wrapper">⚡</div>
             <div class="metric-info">
-              <span class="metric-label">Alpine Packages</span>
-              <strong class="metric-value">42 Installed</strong>
-              <span class="metric-trend neutral">v3.20 aarch64</span>
+              <span class="metric-label">Battery Charge</span>
+              <strong class="metric-value" id="battery-value">--%</strong>
+              <span class="metric-trend positive" id="battery-status">Optimal</span>
+            </div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-icon-wrapper">🌡️</div>
+            <div class="metric-info">
+              <span class="metric-label">Thermal Level</span>
+              <strong class="metric-value" id="temp-value">--°C</strong>
+              <span class="metric-trend neutral" id="thermal-status">Normal</span>
+            </div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-icon-wrapper">💾</div>
+            <div class="metric-info">
+              <span class="metric-label">Free Storage</span>
+              <strong class="metric-value" id="storage-value">-- GB</strong>
+              <span class="metric-trend positive" id="storage-total">of -- GB</span>
+            </div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-icon-wrapper">🌐</div>
+            <div class="metric-info">
+              <span class="metric-label">Node IP Address</span>
+              <strong class="metric-value" id="ip-value">192.168.x.x</strong>
+              <span class="metric-trend neutral" id="pin-value">Session PIN: ******</span>
             </div>
           </article>
         </div>
       </section>
 
-      <!-- SECTION 2: SPACES -->
+      <!-- SECTION 2: HEARTH REST DATABASE (FIREBASE ALT) -->
+      <section id="database" class="view">
+        <header class="section-header">
+          <div>
+            <h2 class="section-title">Hearth REST Database (Firebase Alternative)</h2>
+            <p class="section-subtitle">Embedded JSON Document Store served over HTTP REST endpoints</p>
+          </div>
+          <button id="refresh-db-btn" class="button button-pill button-secondary">
+            <span>Refresh DB</span>
+          </button>
+        </header>
+
+        <div style="display:grid; grid-template-columns: 1fr 2fr; gap:16px;">
+          <div style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
+            <h3 style="font-family:serif; margin-bottom:10px;">Collections</h3>
+            <div id="db-collections-list" style="display:flex; flex-direction:column; gap:8px;">
+              <span style="color:#706E6B;">Loading collections...</span>
+            </div>
+          </div>
+
+          <div style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h3 style="font-family:serif;" id="db-active-collection-title">Collection Documents</h3>
+              <span class="pill-badge success" id="db-doc-count-badge">0 Docs</span>
+            </div>
+
+            <div id="db-documents-list" style="max-height:280px; overflow-y:auto; margin-bottom:16px; display:flex; flex-direction:column; gap:8px;">
+              <span style="color:#706E6B;">Select a collection above</span>
+            </div>
+
+            <form id="db-insert-form" style="display:flex; flex-direction:column; gap:10px; border-top:1px solid #E6E3D8; padding-top:14px;">
+              <h4 style="font-size:14px; font-weight:bold; margin:0;">Insert Document</h4>
+              <input type="text" id="db-input-collection" placeholder="Collection Name (e.g. mydata)" style="padding:10px 12px; border-radius:8px; border:1px solid #E6E3D8;" required>
+              <textarea id="db-input-json" rows="3" placeholder='{"name": "Device Alpha", "status": "active"}' style="padding:10px 12px; border-radius:8px; border:1px solid #E6E3D8; font-family:monospace;" required></textarea>
+              <button type="submit" class="button button-pill button-primary">Insert Document</button>
+            </form>
+          </div>
+        </div>
+
+        <div style="margin-top:20px; background:#1E1E1E; border-radius:12px; padding:16px; color:#E0E0E0; font-family:monospace;">
+          <h4 style="color:#C96442; margin-top:0; margin-bottom:8px;">API Usage Code Snippet:</h4>
+          <pre style="white-space:pre-wrap; margin:0;" id="db-snippet-text">// Fetch Collection
+fetch('http://192.168.x.x:8080/api/db/mydata', {
+  headers: { 'X-Hearth-Auth': 'YOUR_SESSION_PIN_OR_TOKEN' }
+}).then(res => res.json()).then(console.log);</pre>
+        </div>
+      </section>
+
+      <!-- SECTION 3: SPACES -->
       <section id="spaces" class="view">
         <header class="section-header">
           <div>
@@ -177,7 +249,7 @@
             <p class="section-subtitle">Manage backend servers and one-tap templates</p>
           </div>
         </header>
-        <div class="spaces-grid">
+        <div class="spaces-grid" id="spaces-cards-container">
           <article class="space-card">
             <div class="space-header">
               <span class="space-icon">💻</span>
@@ -185,25 +257,11 @@
             </div>
             <h3 class="space-title">SSH / SFTP Server</h3>
             <p class="space-meta">Port 2222 • SFTP Active</p>
-            <div class="space-controls">
-              <button class="button button-pill button-sm button-secondary">Restart</button>
-            </div>
-          </article>
-          <article class="space-card">
-            <div class="space-header">
-              <span class="space-icon">🏠</span>
-              <span class="pill-badge success">Installed</span>
-            </div>
-            <h3 class="space-title">Home Assistant</h3>
-            <p class="space-meta">Port 8123 • Smart Home OS</p>
-            <div class="space-controls">
-              <button class="button button-pill button-sm button-primary">Open App</button>
-            </div>
           </article>
         </div>
       </section>
 
-      <!-- SECTION 3: AI CHAT -->
+      <!-- SECTION 4: AI CHAT -->
       <section id="ai" class="view">
         <header class="section-header">
           <div>
@@ -211,21 +269,21 @@
             <p class="section-subtitle">Claude-inspired warm paper local LLM chat interface</p>
           </div>
         </header>
-        <div class="ai-chat-container" style="background:#FAF9F5; padding:16.dp; border-radius:16px; border:1px solid #E6E3D8;">
+        <div class="ai-chat-container" style="background:#FAF9F5; padding:16px; border-radius:16px; border:1px solid #E6E3D8;">
           <div id="ai-messages" class="ai-messages-list" style="max-height:350px; overflow-y:auto; margin-bottom:16px;">
             <div class="ai-msg assistant" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:12px; border-radius:12px; margin-bottom:10px;">
-              <strong style="font-family:serif; color:#C96442;">Claude Paper AI:</strong>
-              <p>Greetings! I am Hearth AI running on-device. How can I assist you with your servers or Alpine container today?</p>
+              <strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong>
+              <p>Greetings! I am Hearth AI running on-device. How can I assist you with your servers, database, or Alpine container today?</p>
             </div>
           </div>
           <form id="ai-chat-form" style="display:flex; gap:10px;">
-            <input type="text" id="ai-chat-input" placeholder="Ask Hearth AI..." style="flex:1; padding:12px; border-radius:24px; border:1px solid #E6E3D8;">
+            <input type="text" id="ai-chat-input" placeholder="Ask Hearth AI..." style="flex:1; padding:12px; border-radius:24px; border:1px solid #E6E3D8;" required>
             <button type="submit" class="button button-pill button-primary">Send</button>
           </form>
         </div>
       </section>
 
-      <!-- SECTION 4: ROUTINES -->
+      <!-- SECTION 5: ROUTINES -->
       <section id="routines" class="view">
         <header class="section-header">
           <div>
@@ -235,14 +293,14 @@
         </header>
         <div class="routines-list">
           <div class="routine-card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px; margin-bottom:12px;">
-            <h3 style="font-family:serif;">Thermal Overheat Protection</h3>
+            <h3 style="font-family:serif; margin-top:0;">Thermal Overheat Protection</h3>
             <p>Trigger: Temperature > 45°C → Action: Telegram Alert & Throttle Workload</p>
             <span class="pill-badge success">Active</span>
           </div>
         </div>
       </section>
 
-      <!-- SECTION 5: SSH & TUNNELS -->
+      <!-- SECTION 6: SSH & TUNNELS -->
       <section id="tunnels" class="view">
         <header class="section-header">
           <div>
@@ -252,19 +310,19 @@
         </header>
         <div class="tunnel-cards" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
           <div class="card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
-            <h3>Cloudflare Tunnel</h3>
+            <h3 style="margin-top:0;">Cloudflare Tunnel</h3>
             <p>Status: <span class="text-success">Connected</span></p>
             <code>hearth-edge.trycloudflare.com</code>
           </div>
           <div class="card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
-            <h3>Tailscale VPN</h3>
+            <h3 style="margin-top:0;">Tailscale VPN</h3>
             <p>Status: <span class="text-success">Connected</span></p>
             <code>100.115.42.89</code>
           </div>
         </div>
       </section>
 
-      <!-- SECTION 6: ALPINE CONSOLE -->
+      <!-- SECTION 7: ALPINE CONSOLE -->
       <section id="alpine" class="view">
         <header class="section-header">
           <div>
@@ -273,19 +331,19 @@
           </div>
         </header>
         <div class="terminal-window" style="background:#1E1E1E; border-radius:12px; padding:16px; color:#E0E0E0; font-family:monospace;">
-          <div id="alpine-term-output">
+          <div id="alpine-term-output" style="max-height:300px; overflow-y:auto;">
             <div>root@hearth-alpine:~# neofetch</div>
             <div style="color:#00BCD4;">OS: Alpine Linux v3.20 (aarch64)</div>
             <div style="color:#4CAF50;">Status: Proot Container Active</div>
           </div>
           <form id="alpine-term-form" style="display:flex; margin-top:12px;">
             <span style="color:#4CAF50;">root@hearth-alpine:~#&nbsp;</span>
-            <input type="text" id="alpine-term-input" style="flex:1; background:transparent; border:none; color:#FFFFFF; font-family:monospace;" placeholder="Type apk command...">
+            <input type="text" id="alpine-term-input" style="flex:1; background:transparent; border:none; color:#FFFFFF; font-family:monospace;" placeholder="Type shell command...">
           </form>
         </div>
       </section>
 
-      <!-- SECTION 7: VAULT -->
+      <!-- SECTION 8: VAULT -->
       <section id="vault" class="view">
         <header class="section-header">
           <div>
@@ -294,13 +352,13 @@
           </div>
         </header>
         <div class="vault-items-list">
-          <article class="vault-item">
+          <article class="vault-item" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:12px;">
             <strong>Weekly Auto Vault Snapshot (412 MB)</strong>
           </article>
         </div>
       </section>
 
-      <!-- SECTION 8: PULSE -->
+      <!-- SECTION 9: PULSE -->
       <section id="pulse" class="view">
         <header class="section-header">
           <div>

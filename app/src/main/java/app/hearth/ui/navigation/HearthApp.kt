@@ -355,6 +355,11 @@ fun HearthApp() {
                         SpacesScreen(
                             services = services,
                             templates = templates,
+                            isServerRunning = spacesVm?.isServerRunning ?: false,
+                            deviceIp = spacesVm?.deviceIp ?: telemetry.deviceIp,
+                            port = spacesVm?.port ?: 8080,
+                            sessionPin = spacesVm?.sessionPin ?: "******",
+                            onToggleServer = { enable -> spacesVm?.toggleServer(enable) },
                             onToggleService = { id, running -> spacesVm?.toggleService(id, running) },
                             onToggleTemplate = { id -> spacesVm?.toggleTemplate(id) }
                         )
@@ -402,11 +407,21 @@ fun HearthApp() {
                         val snapshots = vaultVm?.snapshots?.collectAsState()?.value ?: emptyList()
                         val config = vaultVm?.webDeployConfig?.collectAsState()?.value ?: app.hearth.core.model.WebDeployConfig()
                         val logs = vaultVm?.deployLogs?.collectAsState()?.value ?: emptyList()
+                        val dbCollections = vaultVm?.dbCollections?.collectAsState()?.value ?: listOf("devices", "settings", "telemetry")
+                        val totalDocCount = vaultVm?.totalDocCount?.collectAsState()?.value ?: 0
 
                         VaultScreen(
                             snapshots = snapshots,
                             webDeployConfig = config,
                             deployLogs = logs,
+                            collections = dbCollections,
+                            totalDocCount = totalDocCount,
+                            deviceIp = vaultVm?.deviceIp ?: telemetry.deviceIp,
+                            port = vaultVm?.port ?: 8080,
+                            sessionPin = vaultVm?.sessionPin ?: "******",
+                            onGetCollectionDocs = { col -> vaultVm?.getCollectionDocs(col) ?: emptyList() },
+                            onInsertDocument = { col, json -> vaultVm?.insertDocument(col, json) },
+                            onDeleteDocument = { col, id -> vaultVm?.deleteDocument(col, id) },
                             onCreateSnapshot = { vaultVm?.createSnapshot() },
                             onRestoreSnapshot = { id -> vaultVm?.restoreSnapshot(id) },
                             onDeleteSnapshot = { id -> vaultVm?.deleteSnapshot(id) },

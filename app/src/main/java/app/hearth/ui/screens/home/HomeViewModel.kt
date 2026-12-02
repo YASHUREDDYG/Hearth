@@ -1,5 +1,6 @@
 package app.hearth.ui.screens.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hearth.core.model.AppTemplate
@@ -14,7 +15,9 @@ import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
 import app.hearth.server.manager.SnapshotManager
 import app.hearth.server.repository.TemplateDeploymentRepository
+import app.hearth.server.service.HearthServerService
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +27,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val batteryThermalManager: BatteryThermalManager,
     private val templateDeploymentRepository: TemplateDeploymentRepository,
     private val snapshotManager: SnapshotManager,
@@ -45,6 +49,7 @@ class HomeViewModel @Inject constructor(
     val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
     val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }
     val sessionToken: String get() = try { httpServer.sessionToken } catch (_: Exception) { "" }
+    val port: Int get() = try { httpServer.port } catch (_: Exception) { 8080 }
 
     init {
         viewModelScope.launch {
@@ -63,6 +68,18 @@ class HomeViewModel @Inject constructor(
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        }
+    }
+
+    fun toggleServer(enable: Boolean) {
+        try {
+            if (enable) {
+                HearthServerService.startService(context)
+            } else {
+                HearthServerService.stopService(context)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 

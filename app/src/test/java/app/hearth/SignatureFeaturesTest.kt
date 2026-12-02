@@ -79,6 +79,7 @@ class SignatureFeaturesTest {
     private lateinit var clusterMeshManager: ClusterMeshManager
     private lateinit var hardwareTelemetryManager: HardwareTelemetryManager
     private lateinit var realShellEngine: RealShellEngine
+    private lateinit var databaseManager: app.hearth.server.db.HearthDatabaseManager
     private lateinit var httpServer: HearthHttpServer
 
     @Before
@@ -102,6 +103,7 @@ class SignatureFeaturesTest {
 
         hardwareTelemetryManager = HardwareTelemetryManager(context)
         realShellEngine = RealShellEngine(rootShellManager)
+        databaseManager = app.hearth.server.db.HearthDatabaseManager(context)
         httpServer = HearthHttpServer(
             context,
             hardwareTelemetryManager,
@@ -111,7 +113,8 @@ class SignatureFeaturesTest {
             tunnelManager,
             webDeployManager,
             onDeviceAiEngine,
-            rootShellManager
+            rootShellManager,
+            databaseManager
         )
     }
 
@@ -256,7 +259,7 @@ class SignatureFeaturesTest {
     // 4. FAMILY-FRIENDLY HOME VIEW TESTS
     @Test
     fun `home viewmodel toggles between admin and family roles`() {
-        val viewModel = HomeViewModel(batteryThermalManager, templateRepository, snapshotManager, hardwareTelemetryManager, httpServer, rootShellManager)
+        val viewModel = HomeViewModel(context, batteryThermalManager, templateRepository, snapshotManager, hardwareTelemetryManager, httpServer, rootShellManager)
 
         assertEquals(UserRole.ADMIN, viewModel.userRole.value)
 
@@ -425,5 +428,31 @@ class SignatureFeaturesTest {
         rootShellManager.setRootOverrideForTesting(isRooted = true, isGranted = true)
         sshSftpServerManager.startServer(2222)
         assertEquals(22, sshSftpServerManager.sshStatus.value.port)
+    }
+
+    @Test
+    fun `hearth database manager performs CRUD operations on collections`() {
+        val collection = "test_collection"
+        val jsonPayload = """{"id":"doc_100","name":"Smart Lamp","status":"on"}"""
+
+        val docId = databaseManager.insertDocument(collection, jsonPayload)
+        assertEquals("doc_100", docId)
+
+        val retrievedDoc = databaseManager.getDocument(collection, "doc_100")
+        assertNotNull(retrievedDoc)
+
+        val collections = databaseManager.getCollections()
+        assertTrue(collections.contains(collection))
+
+        val updatePayload = """{"id":"doc_100","name":"Smart Lamp Pro","status":"off"}"""
+        val updated = databaseManager.updateDocument(collection, "doc_100", updatePayload)
+        assertTrue(updated)
+
+        val updatedDoc = databaseManager.getDocument(collection, "doc_100")
+        assertNotNull(updatedDoc)
+
+        val deleted = databaseManager.deleteDocument(collection, "doc_100")
+        assertTrue(deleted)
+        assertNull(databaseManager.getDocument(collection, "doc_100"))
     }
 }

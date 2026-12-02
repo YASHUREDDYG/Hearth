@@ -1,13 +1,13 @@
 package app.hearth.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -24,6 +24,7 @@ import app.hearth.core.model.AppTemplate
 import app.hearth.core.model.PresetAppTemplates
 import app.hearth.core.model.TemplateStatus
 import app.hearth.ui.components.HearthCard
+import app.hearth.ui.components.HearthServerEngineCard
 import app.hearth.ui.theme.HearthTheme
 
 data class ServiceControlItem(
@@ -46,6 +47,11 @@ fun SpacesScreen(
         ServiceControlItem("web", "Web Deploy Server", "Static & Node.js Hosting", Icons.Rounded.Public, true, "Port 8080")
     ),
     templates: List<AppTemplate> = PresetAppTemplates.defaultTemplates,
+    isServerRunning: Boolean = true,
+    deviceIp: String = "192.168.1.100",
+    port: Int = 8080,
+    sessionPin: String = "849201",
+    onToggleServer: (Boolean) -> Unit = {},
     onToggleService: (String, Boolean) -> Unit = { _, _ -> },
     onToggleTemplate: (String) -> Unit = {}
 ) {
@@ -75,53 +81,71 @@ fun SpacesScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "CORE DAEMONS & SERVICE TOGGLES",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(1),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(0.55f)
-            ) {
-                items(services) { service ->
-                    ServiceCard(
-                        service = service,
-                        onToggle = { isRunning -> onToggleService(service.id, isRunning) }
-                    )
-                }
+            // HERO HEARTH SERVER ENGINE TOGGLE CARD AT THE TOP OF SPACES
+            item {
+                HearthServerEngineCard(
+                    isServerRunning = isServerRunning,
+                    deviceIp = deviceIp,
+                    port = port,
+                    sessionPin = sessionPin,
+                    onToggleServer = onToggleServer,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            item {
+                Text(
+                    text = "CORE DAEMONS & SERVICE TOGGLES",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
-            Text(
-                text = "1-TAP DEPLOYMENT TEMPLATES GRID",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
+            items(services) { service ->
+                ServiceCard(
+                    service = service,
+                    onToggle = { isRunning -> onToggleService(service.id, isRunning) }
+                )
+            }
 
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(0.45f)
-            ) {
-                items(templates) { template ->
-                    SpacesTemplateCard(
-                        template = template,
-                        onToggle = { onToggleTemplate(template.id) }
-                    )
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "1-TAP DEPLOYMENT TEMPLATES GRID",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    templates.chunked(2).forEach { rowTemplates ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowTemplates.forEach { template ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    SpacesTemplateCard(
+                                        template = template,
+                                        onToggle = { onToggleTemplate(template.id) }
+                                    )
+                                }
+                            }
+                            if (rowTemplates.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
         }
