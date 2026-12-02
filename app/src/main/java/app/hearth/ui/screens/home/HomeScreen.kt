@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ import app.hearth.core.model.SafetyStatus
 import app.hearth.core.model.Snapshot
 import app.hearth.core.model.TemplateStatus
 import app.hearth.core.model.UserRole
+import app.hearth.core.telemetry.SystemTelemetry
 import app.hearth.ui.components.HearthCard
 import app.hearth.ui.components.HearthChip
 import app.hearth.ui.components.HearthGauge
@@ -39,12 +41,16 @@ fun HomeScreen(
 ) {
     val userRole by viewModel.userRole.collectAsState()
     val batteryState by viewModel.batteryThermalState.collectAsState()
+    val telemetry by viewModel.telemetry.collectAsState()
     val templates by viewModel.templates.collectAsState()
     val snapshots by viewModel.snapshots.collectAsState()
 
     HomeScreenContent(
         userRole = userRole,
         batteryState = batteryState,
+        telemetry = telemetry,
+        isServerRunning = viewModel.isServerRunning,
+        sessionPin = viewModel.sessionPin,
         templates = templates,
         snapshots = snapshots,
         onToggleUserRole = viewModel::toggleUserRole,
@@ -57,6 +63,9 @@ fun HomeScreen(
 fun HomeScreenContent(
     userRole: UserRole,
     batteryState: BatteryThermalState,
+    telemetry: SystemTelemetry,
+    isServerRunning: Boolean,
+    sessionPin: String,
     templates: List<AppTemplate>,
     snapshots: List<Snapshot>,
     onToggleUserRole: () -> Unit,
@@ -112,6 +121,14 @@ fun HomeScreenContent(
 
         if (userRole == UserRole.ADMIN) {
             // ADMIN MODE UI
+            item {
+                ServerStatusCard(
+                    telemetry = telemetry,
+                    isServerRunning = isServerRunning,
+                    sessionPin = sessionPin
+                )
+            }
+
             item {
                 BatteryThermalSentryCard(batteryState = batteryState)
             }
@@ -187,6 +204,73 @@ fun HomeScreenContent(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         onColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ServerStatusCard(
+    telemetry: SystemTelemetry,
+    isServerRunning: Boolean,
+    sessionPin: String
+) {
+    HearthCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Dns,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Embedded HTTP Server",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                HearthChip(
+                    text = if (isServerRunning) "RUNNING" else "STOPPED",
+                    containerColor = if (isServerRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (isServerRunning) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "http://${telemetry.deviceIp}:8080",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "PIN: $sessionPin",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    Text(
+                        text = "Storage: ${telemetry.usableStorageBytes / (1024 * 1024 * 1024)}GB free",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -594,6 +678,9 @@ fun HomeScreenPreview() {
         HomeScreenContent(
             userRole = UserRole.ADMIN,
             batteryState = BatteryThermalState(),
+            telemetry = SystemTelemetry(),
+            isServerRunning = true,
+            sessionPin = "123456",
             templates = emptyList(),
             snapshots = emptyList(),
             onToggleUserRole = {},

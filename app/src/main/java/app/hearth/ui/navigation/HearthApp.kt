@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
@@ -30,6 +31,8 @@ import app.hearth.ui.screens.SpacesScreen
 import app.hearth.ui.screens.VaultScreen
 import app.hearth.ui.screens.PulseScreen
 import app.hearth.ui.screens.ClusterScreen
+import app.hearth.ui.screens.spaces.SpacesViewModel
+import app.hearth.ui.screens.terminal.TerminalViewModel
 
 @Serializable
 object HomeRoute
@@ -130,11 +133,29 @@ fun HearthApp() {
                 entryProvider = { key ->
                     when (key) {
                         is HomeRoute -> NavEntry(key) { HomeScreen() }
-                        is SpacesRoute -> NavEntry(key) { SpacesScreen() }
+                        is SpacesRoute -> NavEntry(key) {
+                            val viewModel: SpacesViewModel = viewModel()
+                            val services by viewModel.services.collectAsState()
+                            val templates by viewModel.templates.collectAsState()
+                            SpacesScreen(
+                                services = services,
+                                templates = templates,
+                                onToggleService = viewModel::toggleService,
+                                onToggleTemplate = viewModel::toggleTemplate
+                            )
+                        }
                         is AiChatRoute -> NavEntry(key) { AiChatScreen() }
                         is VaultRoute -> NavEntry(key) { VaultScreen() }
                         is PulseRoute -> NavEntry(key) { PulseScreen() }
-                        is TerminalRoute -> NavEntry(key) { TerminalScreen() }
+                        is TerminalRoute -> NavEntry(key) {
+                            val viewModel: TerminalViewModel = viewModel()
+                            val outputLines by viewModel.outputLines.collectAsState()
+                            TerminalScreen(
+                                outputLines = outputLines,
+                                onExecuteCommand = viewModel::executeCommand,
+                                onClearConsole = viewModel::clearConsole
+                            )
+                        }
                         is RoutinesRoute -> NavEntry(key) { RoutinesScreen() }
                         is ClusterRoute -> NavEntry(key) { ClusterScreen() }
                         is SettingsRoute -> NavEntry(key) { SettingsScreen() }

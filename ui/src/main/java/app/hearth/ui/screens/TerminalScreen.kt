@@ -1,8 +1,6 @@
 package app.hearth.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -27,32 +25,38 @@ import androidx.compose.ui.unit.sp
 import app.hearth.core.model.TerminalOutputLine
 import app.hearth.ui.theme.HearthTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalScreen(
-    outputLines: List<TerminalOutputLine> = listOf(
-        TerminalOutputLine("Hearth Alpine Linux Terminal Session [PTY v1.0]"),
-        TerminalOutputLine("Type 'help' or select a quick command to begin."),
-        TerminalOutputLine("root@hearth-alpine:~# neofetch"),
-        TerminalOutputLine("OS: Alpine Linux v3.20 aarch64"),
-        TerminalOutputLine("Kernel: 6.1.0-hearth-proot"),
-        TerminalOutputLine("Uptime: 4 hours, 12 mins"),
-        TerminalOutputLine("Packages: 42 (apk)")
-    ),
+    outputLines: List<TerminalOutputLine> = emptyList(),
     onExecuteCommand: (String) -> Unit = {},
     onClearConsole: () -> Unit = {}
+) {
+    TerminalScreenContent(
+        outputLines = outputLines,
+        onExecuteCommand = onExecuteCommand,
+        onClearConsole = onClearConsole
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TerminalScreenContent(
+    outputLines: List<TerminalOutputLine>,
+    onExecuteCommand: (String) -> Unit,
+    onClearConsole: () -> Unit
 ) {
     var commandInput by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     val quickCommands = listOf(
-        "neofetch",
-        "htop",
-        "apk update",
-        "alpine chroot",
-        "sshd restart",
+        "id",
+        "ls -la",
         "df -h",
-        "free -m"
+        "free -m",
+        "uptime",
+        "netstat",
+        "ps",
+        "cat /proc/meminfo"
     )
 
     LaunchedEffect(outputLines.size) {
@@ -74,7 +78,7 @@ fun TerminalScreen(
                             )
                         )
                         Text(
-                            text = "root@hearth-alpine • Alpine 3.20 (aarch64)",
+                            text = "root@hearth-device • Real ProcessBuilder Shell",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -165,7 +169,7 @@ fun TerminalScreen(
                             ),
                             color = when {
                                 line.isError -> Color(0xFFF44336)
-                                line.text.startsWith("root@") -> Color(0xFF4CAF50)
+                                line.text.startsWith("root@") || line.text.startsWith("$") -> Color(0xFF4CAF50)
                                 line.text.startsWith("OS:") || line.text.startsWith("Kernel:") -> Color(0xFF00BCD4)
                                 else -> Color(0xFFE0E0E0)
                             }
@@ -240,6 +244,14 @@ fun TerminalScreen(
 @Composable
 fun TerminalScreenPreview() {
     HearthTheme {
-        TerminalScreen()
+        TerminalScreenContent(
+            outputLines = listOf(
+                TerminalOutputLine("Hearth Real ProcessBuilder Terminal Engine [v1.0]"),
+                TerminalOutputLine("root@hearth-device:~# id"),
+                TerminalOutputLine("uid=10243(u0_a243) gid=10243(u0_a243) groups=10243(u0_a243)")
+            ),
+            onExecuteCommand = {},
+            onClearConsole = {}
+        )
     }
 }

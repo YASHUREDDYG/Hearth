@@ -23,4 +23,5 @@ dependencies {
     ksp(libs.hilt.android.compiler)
     implementation(libs.kotlinx.coroutines.core)
     implementation(project(":core"))
+    implementation(project(":ai"))
 }

@@ -1,5 +1,9 @@
 package app.hearth
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
 import app.hearth.ai.OnDeviceAiEngine
 import app.hearth.cluster.ClusterMeshManager
 import app.hearth.core.model.AlertChannel
@@ -12,6 +16,8 @@ import app.hearth.core.model.SentryConfig
 import app.hearth.core.model.SnapshotConfig
 import app.hearth.core.model.TemplateStatus
 import app.hearth.core.model.UserRole
+import app.hearth.core.telemetry.HardwareTelemetryManager
+import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
 import app.hearth.server.manager.ProotAlpineManager
 import app.hearth.server.manager.RoutineEngine
@@ -22,6 +28,7 @@ import app.hearth.server.manager.TunnelManager
 import app.hearth.server.manager.WebDeployManager
 import app.hearth.server.notifier.HealthAlertNotifier
 import app.hearth.server.repository.TemplateDeploymentRepository
+import app.hearth.server.shell.RealShellEngine
 import app.hearth.ui.screens.home.HomeViewModel
 import app.hearth.ui.screens.settings.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
@@ -37,11 +44,24 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
+
+class FakeTestContext : ContextWrapper(null) {
+    override fun getApplicationContext(): Context = this
+    override fun getSystemService(name: String): Any? = null
+    override fun registerReceiver(receiver: android.content.BroadcastReceiver?, filter: IntentFilter?): Intent? = null
+    override fun getFilesDir(): File {
+        val dir = File(System.getProperty("java.io.tmpdir") ?: ".", "hearth_test_files")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SignatureFeaturesTest {
 
     private val testDispatcher = StandardTestDispatcher()
+    private lateinit var context: Context
     private lateinit var healthAlertNotifier: HealthAlertNotifier
     private lateinit var batteryThermalManager: BatteryThermalManager
     private lateinit var templateRepository: TemplateDeploymentRepository
@@ -55,10 +75,14 @@ class SignatureFeaturesTest {
     private lateinit var routineEngine: RoutineEngine
     private lateinit var onDeviceAiEngine: OnDeviceAiEngine
     private lateinit var clusterMeshManager: ClusterMeshManager
+    private lateinit var hardwareTelemetryManager: HardwareTelemetryManager
+    private lateinit var realShellEngine: RealShellEngine
+    private lateinit var httpServer: HearthHttpServer
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        context = FakeTestContext()
         healthAlertNotifier = HealthAlertNotifier()
         batteryThermalManager = BatteryThermalManager(healthAlertNotifier)
         templateRepository = TemplateDeploymentRepository()
@@ -72,6 +96,19 @@ class SignatureFeaturesTest {
         routineEngine = RoutineEngine(healthAlertNotifier, snapshotManager, prootAlpineManager)
         onDeviceAiEngine = OnDeviceAiEngine()
         clusterMeshManager = ClusterMeshManager()
+
+        hardwareTelemetryManager = HardwareTelemetryManager(context)
+        realShellEngine = RealShellEngine()
+        httpServer = HearthHttpServer(
+            context,
+            hardwareTelemetryManager,
+            realShellEngine,
+            prootAlpineManager,
+            sshSftpServerManager,
+            tunnelManager,
+            webDeployManager,
+            onDeviceAiEngine
+        )
     }
 
     @After
@@ -215,7 +252,7 @@ class SignatureFeaturesTest {
     // 4. FAMILY-FRIENDLY HOME VIEW TESTS
     @Test
     fun `home viewmodel toggles between admin and family roles`() {
-        val viewModel = HomeViewModel(batteryThermalManager, templateRepository, snapshotManager)
+        val viewModel = HomeViewModel(batteryThermalManager, templateRepository, snapshotManager, hardwareTelemetryManager, httpServer)
 
         assertEquals(UserRole.ADMIN, viewModel.userRole.value)
 
@@ -253,7 +290,7 @@ class SignatureFeaturesTest {
 
     @Test
     fun `settings viewmodel updates configuration state properly`() {
-        val viewModel = SettingsViewModel(batteryThermalManager, healthAlertNotifier, snapshotManager)
+        val viewModel = SettingsViewModel(context, batteryThermalManager, healthAlertNotifier, snapshotManager, httpServer)
 
         viewModel.updateSentryConfig(SentryConfig(targetThresholdPercent = 75))
         assertEquals(75, viewModel.sentryConfig.value.targetThresholdPercent)
