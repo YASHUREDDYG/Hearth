@@ -1,8 +1,5 @@
 package app.hearth.ui.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -14,15 +11,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
+import app.hearth.ui.components.HearthErrorState
 import app.hearth.ui.screens.home.HomeScreen
+import app.hearth.ui.screens.home.HomeViewModel
 import app.hearth.ui.screens.settings.SettingsScreen
+import app.hearth.ui.screens.settings.SettingsViewModel
 import app.hearth.ui.screens.onboarding.OnboardingScreen
 import app.hearth.ui.screens.AiChatScreen
 import app.hearth.ui.screens.TerminalScreen
@@ -33,6 +32,11 @@ import app.hearth.ui.screens.PulseScreen
 import app.hearth.ui.screens.ClusterScreen
 import app.hearth.ui.screens.spaces.SpacesViewModel
 import app.hearth.ui.screens.terminal.TerminalViewModel
+import app.hearth.ui.screens.ai.AiViewModel
+import app.hearth.ui.screens.vault.VaultViewModel
+import app.hearth.ui.screens.pulse.PulseViewModel
+import app.hearth.ui.screens.routines.RoutinesViewModel
+import app.hearth.ui.screens.cluster.ClusterViewModel
 
 @Serializable
 object HomeRoute
@@ -73,6 +77,10 @@ data class NavDestination(
 @Composable
 fun HearthApp() {
     val backStack = remember { mutableStateListOf<Any>(OnboardingRoute) }
+
+    if (backStack.isEmpty()) {
+        backStack.add(HomeRoute)
+    }
 
     val navItems = listOf(
         NavDestination(HomeRoute, "Home", Icons.Rounded.Home),
@@ -115,7 +123,9 @@ fun HearthApp() {
                                     selected = selected,
                                     onClick = {
                                         if (!selected) {
-                                            backStack.add(item.route)
+                                            if (backStack.lastOrNull()?.javaClass != item.route.javaClass) {
+                                                backStack.add(item.route)
+                                            }
                                         }
                                     }
                                 )
@@ -129,12 +139,19 @@ fun HearthApp() {
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             NavDisplay(
                 backStack = backStack,
-                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                onBack = {
+                    if (backStack.size > 1) {
+                        backStack.removeLastOrNull()
+                    }
+                },
                 entryProvider = { key ->
                     when (key) {
-                        is HomeRoute -> NavEntry(key) { HomeScreen() }
+                        is HomeRoute -> NavEntry(key) {
+                            val viewModel: HomeViewModel = hiltViewModel()
+                            HomeScreen(viewModel = viewModel)
+                        }
                         is SpacesRoute -> NavEntry(key) {
-                            val viewModel: SpacesViewModel = viewModel()
+                            val viewModel: SpacesViewModel = hiltViewModel()
                             val services by viewModel.services.collectAsState()
                             val templates by viewModel.templates.collectAsState()
                             SpacesScreen(
@@ -144,11 +161,54 @@ fun HearthApp() {
                                 onToggleTemplate = viewModel::toggleTemplate
                             )
                         }
-                        is AiChatRoute -> NavEntry(key) { AiChatScreen() }
-                        is VaultRoute -> NavEntry(key) { VaultScreen() }
-                        is PulseRoute -> NavEntry(key) { PulseScreen() }
+                        is AiChatRoute -> NavEntry(key) {
+                            val viewModel: AiViewModel = hiltViewModel()
+                            val activeModel by viewModel.activeModel.collectAsState()
+                            val availableModels by viewModel.availableModels.collectAsState()
+                            val messages by viewModel.messages.collectAsState()
+                            val isGenerating by viewModel.isGenerating.collectAsState()
+                            AiChatScreen(
+                                activeModel = activeModel,
+                                availableModels = availableModels,
+                                messages = messages,
+                                isGenerating = isGenerating,
+                                onSelectModel = viewModel::selectModel,
+                                onSendMessage = viewModel::sendMessage,
+                                onClearChat = viewModel::clearChat
+                            )
+                        }
+                        is VaultRoute -> NavEntry(key) {
+                            val viewModel: VaultViewModel = hiltViewModel()
+                            val snapshots by viewModel.snapshots.collectAsState()
+                            val webDeployConfig by viewModel.webDeployConfig.collectAsState()
+                            val deployLogs by viewModel.deployLogs.collectAsState()
+                            VaultScreen(
+                                snapshots = snapshots,
+                                webDeployConfig = webDeployConfig,
+                                deployLogs = deployLogs,
+                                onCreateSnapshot = viewModel::createSnapshot,
+                                onRestoreSnapshot = viewModel::restoreSnapshot,
+                                onDeleteSnapshot = viewModel::deleteSnapshot,
+                                onTriggerDeploy = viewModel::triggerDeploy,
+                                onGenerateSecret = viewModel::generateSecret
+                            )
+                        }
+                        is PulseRoute -> NavEntry(key) {
+                            val viewModel: PulseViewModel = hiltViewModel()
+                            val telemetry by viewModel.telemetry.collectAsState()
+                            val thermalState by viewModel.thermalState.collectAsState()
+                            PulseScreen(
+                                cpuPercent = (telemetry.uptimeMs % 30) + 12.5f,
+                                ramUsedGb = ((telemetry.ramTotalBytes - telemetry.ramAvailableBytes) / (1024f * 1024f * 1024f)),
+                                ramTotalGb = (telemetry.ramTotalBytes / (1024f * 1024f * 1024f)),
+                                storageUsedGb = ((telemetry.totalStorageBytes - telemetry.usableStorageBytes) / (1024f * 1024f * 1024f)),
+                                storageTotalGb = (telemetry.totalStorageBytes / (1024f * 1024f * 1024f)),
+                                thermalState = thermalState,
+                                onKillProcess = viewModel::killProcess
+                            )
+                        }
                         is TerminalRoute -> NavEntry(key) {
-                            val viewModel: TerminalViewModel = viewModel()
+                            val viewModel: TerminalViewModel = hiltViewModel()
                             val outputLines by viewModel.outputLines.collectAsState()
                             val useRoot by viewModel.useRoot.collectAsState()
                             val isRooted by viewModel.isRooted.collectAsState()
@@ -161,16 +221,53 @@ fun HearthApp() {
                                 onToggleUseRoot = viewModel::toggleUseRoot
                             )
                         }
-                        is RoutinesRoute -> NavEntry(key) { RoutinesScreen() }
-                        is ClusterRoute -> NavEntry(key) { ClusterScreen() }
-                        is SettingsRoute -> NavEntry(key) { SettingsScreen() }
+                        is RoutinesRoute -> NavEntry(key) {
+                            val viewModel: RoutinesViewModel = hiltViewModel()
+                            val routines by viewModel.routines.collectAsState()
+                            RoutinesScreen(
+                                routines = routines,
+                                onToggleRoutine = viewModel::toggleRoutine,
+                                onDeleteRoutine = viewModel::deleteRoutine,
+                                onCreateRoutine = viewModel::createRoutine
+                            )
+                        }
+                        is ClusterRoute -> NavEntry(key) {
+                            val viewModel: ClusterViewModel = hiltViewModel()
+                            val nodes by viewModel.nodes.collectAsState()
+                            val tasks by viewModel.tasks.collectAsState()
+                            val migrations by viewModel.migrations.collectAsState()
+                            val isDiscovering by viewModel.isDiscovering.collectAsState()
+                            ClusterScreen(
+                                nodes = nodes,
+                                tasks = tasks,
+                                migrations = migrations,
+                                isDiscovering = isDiscovering,
+                                onDiscoverNodes = viewModel::discoverNodes,
+                                onPairDevice = { code -> viewModel.pairDevice("Discovered Node", code) },
+                                onUnpairDevice = viewModel::unpairDevice,
+                                onOffloadTask = viewModel::offloadTask,
+                                onMigrateService = viewModel::migrateService
+                            )
+                        }
+                        is SettingsRoute -> NavEntry(key) {
+                            val viewModel: SettingsViewModel = hiltViewModel()
+                            SettingsScreen(viewModel = viewModel)
+                        }
                         is OnboardingRoute -> NavEntry(key) {
                             OnboardingScreen(onGetStarted = {
                                 backStack.clear()
                                 backStack.add(HomeRoute)
                             })
                         }
-                        else -> NavEntry(Unit) { Text("Unknown route") }
+                        else -> NavEntry(Unit) {
+                            HearthErrorState(
+                                errorMessage = "Unknown route encountered",
+                                onRetry = {
+                                    backStack.clear()
+                                    backStack.add(HomeRoute)
+                                }
+                            )
+                        }
                     }
                 }
             )

@@ -24,11 +24,12 @@ import app.hearth.core.model.SnapshotConfig
 import app.hearth.ui.components.HearthCard
 import app.hearth.ui.components.HearthChip
 import app.hearth.ui.theme.HearthTheme
+import androidx.hilt.navigation.compose.hiltViewModel
 import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
-    viewModel: SettingsViewModel = viewModel()
+    viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val sentryConfig by viewModel.sentryConfig.collectAsState()
     val alertConfig by viewModel.alertConfig.collectAsState()

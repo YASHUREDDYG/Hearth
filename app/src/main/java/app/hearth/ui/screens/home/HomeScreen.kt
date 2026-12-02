@@ -33,11 +33,12 @@ import app.hearth.ui.components.HearthGauge
 import app.hearth.ui.theme.HearthTheme
 import java.text.SimpleDateFormat
 import java.util.Date
+import androidx.hilt.navigation.compose.hiltViewModel
 import java.util.Locale
 
 @Composable
 fun HomeScreen(
-    viewModel: HomeViewModel = viewModel()
+    viewModel: HomeViewModel = hiltViewModel()
 ) {
     val userRole by viewModel.userRole.collectAsState()
     val batteryState by viewModel.batteryThermalState.collectAsState()
