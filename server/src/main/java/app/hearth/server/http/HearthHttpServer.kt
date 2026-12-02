@@ -132,9 +132,10 @@ class HearthHttpServer @Inject constructor(
     private fun bindServerSocket(ports: List<Int>): Pair<ServerSocket, Int>? {
         for (p in ports) {
             try {
-                val ss = ServerSocket()
-                ss.reuseAddress = true
-                ss.bind(InetSocketAddress("0.0.0.0", p))
+                val ss = ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(null as java.net.InetAddress?, p), 50)
+                }
                 return Pair(ss, p)
             } catch (_: Exception) {
                 continue
@@ -297,9 +298,11 @@ class HearthHttpServer @Inject constructor(
             return handleLogin(request)
         }
 
-        val authHeader = request.headers["x-hearth-auth"]
-        val authParam = getQueryParam(request.query, "token")
-        val isValidToken = (authHeader == sessionToken || authHeader == sessionPin ||
+        val authHeader = request.headers["x-hearth-auth"] ?: request.headers["authorization"]
+        val authHeaderClean = authHeader?.removePrefix("Bearer ")?.trim()
+        val authParam = getQueryParam(request.query, "token") ?: getQueryParam(request.query, "pin")
+        val isValidToken = (authHeaderClean == sessionToken || authHeaderClean == sessionPin ||
+                authHeader == sessionToken || authHeader == sessionPin ||
                 authParam == sessionToken || authParam == sessionPin)
 
         if (!isValidToken) {
@@ -605,7 +608,8 @@ class HearthHttpServer @Inject constructor(
         sb.append("HTTP/1.1 ").append(response.statusCode).append(" ").append(response.statusText).append("\r\n")
         sb.append("Access-Control-Allow-Origin: *\r\n")
         sb.append("Access-Control-Allow-Headers: *\r\n")
-        sb.append("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n")
+        sb.append("Access-Control-Allow-Methods: *\r\n")
+        sb.append("Access-Control-Allow-Private-Network: true\r\n")
         sb.append("Access-Control-Max-Age: 86400\r\n")
         sb.append("Connection: close\r\n")
         if (response.contentType.isNotEmpty()) {

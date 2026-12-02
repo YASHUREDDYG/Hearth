@@ -47,6 +47,7 @@ fun HomeScreen(
     val templates by viewModel.templates.collectAsState()
     val snapshots by viewModel.snapshots.collectAsState()
     val isRooted by viewModel.isRooted.collectAsState()
+    val tunnelStatus by viewModel.tunnelStatus.collectAsState()
 
     HomeScreenContent(
         userRole = userRole,
@@ -55,13 +56,16 @@ fun HomeScreen(
         isServerRunning = viewModel.isServerRunning,
         sessionPin = viewModel.sessionPin,
         port = viewModel.port,
+        isGlobalTunnelActive = tunnelStatus.globalTunnelActive || tunnelStatus.cloudflareActive,
+        globalTunnelUrl = if (tunnelStatus.globalTunnelUrl.isNotBlank()) tunnelStatus.globalTunnelUrl else tunnelStatus.cloudflareUrl,
         templates = templates,
         snapshots = snapshots,
         isRooted = isRooted,
         onToggleUserRole = viewModel::toggleUserRole,
         onToggleTemplate = viewModel::toggleTemplate,
         onCreateSnapshot = viewModel::createSnapshot,
-        onToggleServer = viewModel::toggleServer
+        onToggleServer = viewModel::toggleServer,
+        onToggleGlobalTunnel = viewModel::toggleGlobalTunnel
     )
 }
 
@@ -73,13 +77,16 @@ fun HomeScreenContent(
     isServerRunning: Boolean,
     sessionPin: String,
     port: Int = 8080,
+    isGlobalTunnelActive: Boolean = false,
+    globalTunnelUrl: String = "",
     templates: List<AppTemplate>,
     snapshots: List<Snapshot>,
     isRooted: Boolean = false,
     onToggleUserRole: () -> Unit,
     onToggleTemplate: (String) -> Unit,
     onCreateSnapshot: () -> Unit,
-    onToggleServer: (Boolean) -> Unit = {}
+    onToggleServer: (Boolean) -> Unit = {},
+    onToggleGlobalTunnel: (Boolean) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -152,7 +159,10 @@ fun HomeScreenContent(
                     deviceIp = telemetry.deviceIp,
                     port = port,
                     sessionPin = sessionPin,
-                    onToggleServer = onToggleServer
+                    onToggleServer = onToggleServer,
+                    isGlobalTunnelActive = isGlobalTunnelActive,
+                    globalTunnelUrl = globalTunnelUrl,
+                    onToggleGlobalTunnel = onToggleGlobalTunnel
                 )
             }
 

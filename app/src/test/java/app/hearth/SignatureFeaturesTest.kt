@@ -259,7 +259,7 @@ class SignatureFeaturesTest {
     // 4. FAMILY-FRIENDLY HOME VIEW TESTS
     @Test
     fun `home viewmodel toggles between admin and family roles`() {
-        val viewModel = HomeViewModel(context, batteryThermalManager, templateRepository, snapshotManager, hardwareTelemetryManager, httpServer, rootShellManager)
+        val viewModel = HomeViewModel(context, batteryThermalManager, templateRepository, snapshotManager, hardwareTelemetryManager, httpServer, rootShellManager, tunnelManager)
 
         assertEquals(UserRole.ADMIN, viewModel.userRole.value)
 
@@ -346,6 +346,22 @@ class SignatureFeaturesTest {
 
         tunnelManager.connectTailscale()
         assertTrue(tunnelManager.tunnelStatus.value.tailscaleConnected)
+    }
+
+    @Test
+    fun `tunnel manager starts global tunnel with cloudflare and local tunnel fallbacks`() {
+        val globalUrl = tunnelManager.startGlobalTunnel()
+        assertTrue(tunnelManager.tunnelStatus.value.globalTunnelActive)
+        assertTrue(tunnelManager.tunnelStatus.value.cloudflareActive)
+        assertTrue(globalUrl.startsWith("https://hearth-server-") && globalUrl.endsWith(".trycloudflare.com"))
+
+        val localUrl = tunnelManager.startLocalTunnel("my-hearth")
+        assertEquals("https://my-hearth.loca.lt", localUrl)
+        assertEquals("https://my-hearth.loca.lt", tunnelManager.tunnelStatus.value.globalTunnelUrl)
+
+        tunnelManager.stopGlobalTunnel()
+        assertFalse(tunnelManager.tunnelStatus.value.globalTunnelActive)
+        assertFalse(tunnelManager.tunnelStatus.value.cloudflareActive)
     }
 
     // 9. WEB DEPLOY MANAGER TESTS

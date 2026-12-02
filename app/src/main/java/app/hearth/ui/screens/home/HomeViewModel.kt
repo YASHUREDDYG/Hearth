@@ -7,6 +7,7 @@ import app.hearth.core.model.AppTemplate
 import app.hearth.core.model.BatteryThermalState
 import app.hearth.core.model.Snapshot
 import app.hearth.core.model.SnapshotConfig
+import app.hearth.core.model.TunnelStatus
 import app.hearth.core.model.UserRole
 import app.hearth.core.root.RootShellManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
@@ -14,6 +15,7 @@ import app.hearth.core.telemetry.SystemTelemetry
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
 import app.hearth.server.manager.SnapshotManager
+import app.hearth.server.manager.TunnelManager
 import app.hearth.server.repository.TemplateDeploymentRepository
 import app.hearth.server.service.HearthServerService
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,7 +35,8 @@ class HomeViewModel @Inject constructor(
     private val snapshotManager: SnapshotManager,
     private val hardwareTelemetryManager: HardwareTelemetryManager,
     private val httpServer: HearthHttpServer,
-    private val rootShellManager: RootShellManager
+    private val rootShellManager: RootShellManager,
+    private val tunnelManager: TunnelManager
 ) : ViewModel() {
 
     private val _userRole = MutableStateFlow(UserRole.ADMIN)
@@ -45,6 +48,7 @@ class HomeViewModel @Inject constructor(
     val snapshots: StateFlow<List<Snapshot>> = snapshotManager.snapshots
     val snapshotConfig: StateFlow<SnapshotConfig> = snapshotManager.snapshotConfig
     val isRooted: StateFlow<Boolean> = rootShellManager.isRooted
+    val tunnelStatus: StateFlow<TunnelStatus> = tunnelManager.tunnelStatus
 
     val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
     val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }
@@ -77,6 +81,18 @@ class HomeViewModel @Inject constructor(
                 HearthServerService.startService(context)
             } else {
                 HearthServerService.stopService(context)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun toggleGlobalTunnel(enable: Boolean) {
+        try {
+            if (enable) {
+                tunnelManager.startGlobalTunnel()
+            } else {
+                tunnelManager.stopGlobalTunnel()
             }
         } catch (e: Exception) {
             e.printStackTrace()

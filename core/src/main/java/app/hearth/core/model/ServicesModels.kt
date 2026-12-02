@@ -47,6 +47,8 @@ data class SshKeyPair(
 data class TunnelStatus(
     val cloudflareActive: Boolean = true,
     val cloudflareUrl: String = "https://hearth-edge.trycloudflare.com",
+    val globalTunnelActive: Boolean = false,
+    val globalTunnelUrl: String = "",
     val tailscaleConnected: Boolean = true,
     val tailscaleIp: String = "100.115.42.89",
     val deviceName: String = "hearth-node-01"
