@@ -18,9 +18,11 @@ import app.hearth.core.model.AlertChannel
 import app.hearth.core.model.AlertConfig
 import app.hearth.core.model.BackupFrequency
 import app.hearth.core.model.BackupTarget
+import app.hearth.core.model.BatteryThermalState
 import app.hearth.core.model.SentryConfig
 import app.hearth.core.model.SnapshotConfig
 import app.hearth.ui.components.HearthCard
+import app.hearth.ui.components.HearthChip
 import app.hearth.ui.theme.HearthTheme
 import kotlin.math.roundToInt
 
@@ -32,6 +34,8 @@ fun SettingsScreen(
     val alertConfig by viewModel.alertConfig.collectAsState()
     val snapshotConfig by viewModel.snapshotConfig.collectAsState()
     val alertHistory by viewModel.alertHistory.collectAsState()
+    val isRooted by viewModel.isRooted.collectAsState()
+    val batteryState by viewModel.batteryThermalState.collectAsState()
 
     var testAlertStatus by remember { mutableStateOf<String?>(null) }
 
@@ -41,6 +45,8 @@ fun SettingsScreen(
         snapshotConfig = snapshotConfig,
         alertHistoryCount = alertHistory.size,
         testAlertStatus = testAlertStatus,
+        isRooted = isRooted,
+        batteryState = batteryState,
         onUpdateSentryConfig = viewModel::updateSentryConfig,
         onUpdateAlertConfig = viewModel::updateAlertConfig,
         onUpdateSnapshotConfig = viewModel::updateSnapshotConfig,
@@ -58,6 +64,8 @@ fun SettingsScreenContent(
     snapshotConfig: SnapshotConfig,
     alertHistoryCount: Int,
     testAlertStatus: String?,
+    isRooted: Boolean = false,
+    batteryState: BatteryThermalState = BatteryThermalState(),
     onUpdateSentryConfig: (SentryConfig) -> Unit,
     onUpdateAlertConfig: (AlertConfig) -> Unit,
     onUpdateSnapshotConfig: (SnapshotConfig) -> Unit,
@@ -69,17 +77,72 @@ fun SettingsScreenContent(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
-            Text(
-                text = "System Settings",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-            Text(
-                text = "Configure hardware protection, backup vault, and notification alerts.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "System Settings",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                    Text(
+                        text = "Configure hardware protection, backup vault, and notification alerts.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                HearthChip(
+                    text = if (isRooted) "SU Root Active" else "Unrooted",
+                    containerColor = if (isRooted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (isRooted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // ROOT BATTERY CONTROL STATUS CARD
+        item {
+            HearthCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    SectionHeader(
+                        icon = Icons.Rounded.DeveloperMode,
+                        title = "Root SU Hardware Battery Sentry"
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = if (isRooted) "Direct Sysfs Hardware Control: ACTIVE" else "Direct Sysfs Hardware Control: UNROOTED (Fallback Mode)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isRooted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = "Sysfs Node: /sys/class/power_supply/battery/charging_enabled",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = if (isRooted)
+                            "When battery charge limit (${sentryConfig.targetThresholdPercent}%) or thermal limit is reached, Hearth directly writes to Linux kernel sysfs nodes via SU root shell to halt physical battery charging."
+                        else
+                            "Device is not rooted. Hearth uses smart plug webhooks and notification alerts as fallback protection.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
 
         // 1. SMART BATTERY & THERMAL SENTRY SETTINGS
@@ -376,6 +439,8 @@ fun SettingsScreenPreview() {
             snapshotConfig = SnapshotConfig(),
             alertHistoryCount = 2,
             testAlertStatus = null,
+            isRooted = true,
+            batteryState = BatteryThermalState(),
             onUpdateSentryConfig = {},
             onUpdateAlertConfig = {},
             onUpdateSnapshotConfig = {},

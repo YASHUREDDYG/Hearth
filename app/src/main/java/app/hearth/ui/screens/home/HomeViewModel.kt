@@ -7,6 +7,7 @@ import app.hearth.core.model.BatteryThermalState
 import app.hearth.core.model.Snapshot
 import app.hearth.core.model.SnapshotConfig
 import app.hearth.core.model.UserRole
+import app.hearth.core.root.RootShellManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.core.telemetry.SystemTelemetry
 import app.hearth.server.http.HearthHttpServer
@@ -27,7 +28,8 @@ class HomeViewModel @Inject constructor(
     private val templateDeploymentRepository: TemplateDeploymentRepository,
     private val snapshotManager: SnapshotManager,
     private val hardwareTelemetryManager: HardwareTelemetryManager,
-    private val httpServer: HearthHttpServer
+    private val httpServer: HearthHttpServer,
+    private val rootShellManager: RootShellManager
 ) : ViewModel() {
 
     private val _userRole = MutableStateFlow(UserRole.ADMIN)
@@ -38,6 +40,7 @@ class HomeViewModel @Inject constructor(
     val templates: StateFlow<List<AppTemplate>> = templateDeploymentRepository.templates
     val snapshots: StateFlow<List<Snapshot>> = snapshotManager.snapshots
     val snapshotConfig: StateFlow<SnapshotConfig> = snapshotManager.snapshotConfig
+    val isRooted: StateFlow<Boolean> = rootShellManager.isRooted
 
     val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
     val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }

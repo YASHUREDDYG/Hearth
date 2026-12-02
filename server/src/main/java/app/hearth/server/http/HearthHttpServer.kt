@@ -2,6 +2,7 @@ package app.hearth.server.http
 
 import android.content.Context
 import app.hearth.ai.OnDeviceAiEngine
+import app.hearth.core.root.RootShellManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.manager.ProotAlpineManager
 import app.hearth.server.manager.SshSftpServerManager
@@ -32,7 +33,8 @@ class HearthHttpServer @Inject constructor(
     private val sshManager: SshSftpServerManager,
     private val tunnelManager: TunnelManager,
     private val webDeployManager: WebDeployManager,
-    private val aiEngine: OnDeviceAiEngine
+    private val aiEngine: OnDeviceAiEngine,
+    private val rootShellManager: RootShellManager
 ) {
     private var httpServer: HttpServer? = null
 
@@ -71,13 +73,23 @@ class HearthHttpServer @Inject constructor(
         sessionToken = generateSecureToken()
         sessionPin = generatePin()
 
-        val boundServer = bindServerPort(listOf(8080, 8081, 8888)) ?: run {
+        val isRooted = rootShellManager.isDeviceRooted()
+        if (isRooted) {
+            runBlocking(Dispatchers.IO) {
+                try {
+                    rootShellManager.execRoot("iptables -t nat -I PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8080")
+                } catch (_: Exception) {}
+            }
+        }
+
+        val portsToTry = if (isRooted) listOf(80, 8080, 8081, 8888) else listOf(8080, 8081, 8888)
+        val boundServer = bindServerPort(portsToTry) ?: run {
             isRunning = false
             return false
         }
 
         try {
-            this.port = boundServer.second
+            this.port = if (isRooted) 80 else boundServer.second
             val server = boundServer.first
             server.executor = Executors.newFixedThreadPool(6)
 
@@ -123,6 +135,13 @@ class HearthHttpServer @Inject constructor(
 
     fun stop() {
         try {
+            if (rootShellManager.isDeviceRooted()) {
+                runBlocking(Dispatchers.IO) {
+                    try {
+                        rootShellManager.execRoot("iptables -t nat -D PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8080")
+                    } catch (_: Exception) {}
+                }
+            }
             httpServer?.stop(0)
             httpServer = null
             isRunning = false

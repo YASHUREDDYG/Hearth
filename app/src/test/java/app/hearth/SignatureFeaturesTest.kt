@@ -16,6 +16,7 @@ import app.hearth.core.model.SentryConfig
 import app.hearth.core.model.SnapshotConfig
 import app.hearth.core.model.TemplateStatus
 import app.hearth.core.model.UserRole
+import app.hearth.core.root.RootShellManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
@@ -62,6 +63,7 @@ class SignatureFeaturesTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var context: Context
+    private lateinit var rootShellManager: RootShellManager
     private lateinit var healthAlertNotifier: HealthAlertNotifier
     private lateinit var batteryThermalManager: BatteryThermalManager
     private lateinit var templateRepository: TemplateDeploymentRepository
@@ -83,13 +85,14 @@ class SignatureFeaturesTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         context = FakeTestContext()
+        rootShellManager = RootShellManager()
         healthAlertNotifier = HealthAlertNotifier()
-        batteryThermalManager = BatteryThermalManager(healthAlertNotifier)
+        batteryThermalManager = BatteryThermalManager(healthAlertNotifier, rootShellManager)
         templateRepository = TemplateDeploymentRepository()
         snapshotManager = SnapshotManager()
 
         prootAlpineManager = ProotAlpineManager()
-        sshSftpServerManager = SshSftpServerManager()
+        sshSftpServerManager = SshSftpServerManager(rootShellManager)
         tunnelManager = TunnelManager()
         webDeployManager = WebDeployManager()
         terminalManager = TerminalManager(prootAlpineManager)
@@ -98,7 +101,7 @@ class SignatureFeaturesTest {
         clusterMeshManager = ClusterMeshManager()
 
         hardwareTelemetryManager = HardwareTelemetryManager(context)
-        realShellEngine = RealShellEngine()
+        realShellEngine = RealShellEngine(rootShellManager)
         httpServer = HearthHttpServer(
             context,
             hardwareTelemetryManager,
@@ -107,7 +110,8 @@ class SignatureFeaturesTest {
             sshSftpServerManager,
             tunnelManager,
             webDeployManager,
-            onDeviceAiEngine
+            onDeviceAiEngine,
+            rootShellManager
         )
     }
 
@@ -252,7 +256,7 @@ class SignatureFeaturesTest {
     // 4. FAMILY-FRIENDLY HOME VIEW TESTS
     @Test
     fun `home viewmodel toggles between admin and family roles`() {
-        val viewModel = HomeViewModel(batteryThermalManager, templateRepository, snapshotManager, hardwareTelemetryManager, httpServer)
+        val viewModel = HomeViewModel(batteryThermalManager, templateRepository, snapshotManager, hardwareTelemetryManager, httpServer, rootShellManager)
 
         assertEquals(UserRole.ADMIN, viewModel.userRole.value)
 
@@ -290,7 +294,7 @@ class SignatureFeaturesTest {
 
     @Test
     fun `settings viewmodel updates configuration state properly`() {
-        val viewModel = SettingsViewModel(context, batteryThermalManager, healthAlertNotifier, snapshotManager, httpServer)
+        val viewModel = SettingsViewModel(context, batteryThermalManager, healthAlertNotifier, snapshotManager, httpServer, rootShellManager)
 
         viewModel.updateSentryConfig(SentryConfig(targetThresholdPercent = 75))
         assertEquals(75, viewModel.sentryConfig.value.targetThresholdPercent)
@@ -384,5 +388,42 @@ class SignatureFeaturesTest {
 
         val task = clusterMeshManager.offloadTask("AI Inference", node.id)
         assertEquals("AI Inference", task.name)
+    }
+
+    // 14. ROOT SU SHELL & ENHANCEMENT TESTS
+    @Test
+    fun `root shell manager checks root state and overrides for testing`() {
+        assertNotNull(rootShellManager)
+        rootShellManager.setRootOverrideForTesting(isRooted = true, isGranted = true)
+        assertTrue(rootShellManager.isDeviceRooted())
+        assertTrue(rootShellManager.isRootAccessGranted.value)
+    }
+
+    @Test
+    fun `battery thermal manager activates hardware sentry when rooted`() {
+        rootShellManager.setRootOverrideForTesting(isRooted = true, isGranted = true)
+        val state = batteryThermalManager.evaluateState(
+            currentLevel = 85,
+            currentTemp = 35.0f,
+            isCharging = true
+        )
+        assertTrue(state.isRootHardwareControlActive)
+        assertEquals(SafetyStatus.WARNING, state.safetyStatus)
+    }
+
+    @Test
+    fun `real shell engine allows root commands when useRoot is enabled`() {
+        rootShellManager.setRootOverrideForTesting(isRooted = true, isGranted = true)
+        realShellEngine.setUseRoot(true)
+        assertTrue(realShellEngine.useRoot.value)
+        assertTrue(realShellEngine.validateCommand("iptables -L"))
+        assertTrue(realShellEngine.validateCommand("dmesg"))
+    }
+
+    @Test
+    fun `ssh server manager binds root port when rooted`() {
+        rootShellManager.setRootOverrideForTesting(isRooted = true, isGranted = true)
+        sshSftpServerManager.startServer(2222)
+        assertEquals(22, sshSftpServerManager.sshStatus.value.port)
     }
 }

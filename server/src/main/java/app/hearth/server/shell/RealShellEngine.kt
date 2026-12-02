@@ -1,6 +1,11 @@
 package app.hearth.server.shell
 
+import app.hearth.core.model.ShellResult
+import app.hearth.core.root.RootShellManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.IOException
@@ -9,25 +14,34 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class ShellResult(
-    val command: String,
-    val exitCode: Int,
-    val stdout: String,
-    val stderr: String,
-    val output: String
-)
-
 @Singleton
-class RealShellEngine @Inject constructor() {
+class RealShellEngine @Inject constructor(
+    private val rootShellManager: RootShellManager
+) {
+    private val _useRoot = MutableStateFlow(false)
+    val useRoot: StateFlow<Boolean> = _useRoot.asStateFlow()
+
+    fun setUseRoot(enabled: Boolean) {
+        _useRoot.value = enabled
+    }
+
+    fun toggleUseRoot() {
+        _useRoot.value = !_useRoot.value
+    }
 
     private val allowedDiagnosticCommands = setOf(
-        "id", "ls", "df", "free", "uptime", "netstat", "ps", "cat", "ip", "uname", "whoami", "pwd", "echo", "neofetch", "top"
+        "id", "ls", "df", "free", "uptime", "netstat", "ps", "cat", "ip", "uname", "whoami", "pwd", "echo", "neofetch", "top",
+        "su", "mount", "iptables", "dmesg", "service"
     )
 
     suspend fun executeCommand(command: String): ShellResult = withContext(Dispatchers.IO) {
         val trimmed = command.trim()
         if (trimmed.isEmpty()) {
             return@withContext ShellResult(command, 0, "", "", "")
+        }
+
+        if (_useRoot.value && rootShellManager.isDeviceRooted()) {
+            return@withContext rootShellManager.execRoot(trimmed)
         }
 
         val firstWord = trimmed.split("\\s+".toRegex()).firstOrNull() ?: ""
@@ -138,6 +152,9 @@ class RealShellEngine @Inject constructor() {
     }
 
     fun validateCommand(command: String): Boolean {
+        if (_useRoot.value && rootShellManager.isDeviceRooted()) {
+            return true
+        }
         return try {
             val trimmed = command.trim()
             if (trimmed.isEmpty()) return false

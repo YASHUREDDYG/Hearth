@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import app.hearth.core.model.AlertConfig
 import app.hearth.core.model.AlertEvent
+import app.hearth.core.model.BatteryThermalState
 import app.hearth.core.model.SentryConfig
 import app.hearth.core.model.SnapshotConfig
+import app.hearth.core.root.RootShellManager
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
 import app.hearth.server.manager.SnapshotManager
@@ -22,13 +24,16 @@ class SettingsViewModel @Inject constructor(
     private val batteryThermalManager: BatteryThermalManager,
     private val healthAlertNotifier: HealthAlertNotifier,
     private val snapshotManager: SnapshotManager,
-    private val httpServer: HearthHttpServer
+    private val httpServer: HearthHttpServer,
+    private val rootShellManager: RootShellManager
 ) : ViewModel() {
 
     val sentryConfig: StateFlow<SentryConfig> = batteryThermalManager.sentryConfig
     val alertConfig: StateFlow<AlertConfig> = healthAlertNotifier.alertConfig
     val snapshotConfig: StateFlow<SnapshotConfig> = snapshotManager.snapshotConfig
     val alertHistory: StateFlow<List<AlertEvent>> = healthAlertNotifier.alertHistory
+    val isRooted: StateFlow<Boolean> = rootShellManager.isRooted
+    val batteryThermalState: StateFlow<BatteryThermalState> = batteryThermalManager.thermalState
 
     val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
     val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }

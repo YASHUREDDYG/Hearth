@@ -12,7 +12,8 @@ data class BatteryThermalState(
     val isCharging: Boolean = true,
     val isThermalThrottling: Boolean = false,
     val safetyStatus: SafetyStatus = SafetyStatus.NORMAL,
-    val chargeLimitPercent: Int = 80
+    val chargeLimitPercent: Int = 80,
+    val isRootHardwareControlActive: Boolean = false
 )
 
 data class SentryConfig(

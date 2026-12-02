@@ -3,15 +3,21 @@ package app.hearth.server.manager
 import app.hearth.core.model.SshKeyPair
 import app.hearth.core.model.SshServerStatus
 import app.hearth.core.model.SshSession
+import app.hearth.core.root.RootShellManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SshSftpServerManager @Inject constructor() {
+class SshSftpServerManager @Inject constructor(
+    private val rootShellManager: RootShellManager
+) {
 
     private val _sshStatus = MutableStateFlow(SshServerStatus())
     val sshStatus: StateFlow<SshServerStatus> = _sshStatus.asStateFlow()
@@ -36,14 +42,32 @@ class SshSftpServerManager @Inject constructor() {
     val keyPair: StateFlow<SshKeyPair> = _keyPair.asStateFlow()
 
     fun startServer(port: Int = 2222): Boolean {
+        val effectivePort = if (rootShellManager.isDeviceRooted()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    rootShellManager.execRoot("iptables -t nat -I PREROUTING -p tcp --dport 22 -j REDIRECT --to-ports $port")
+                } catch (_: Exception) {}
+            }
+            if (port == 2222) 22 else port
+        } else {
+            port
+        }
+
         _sshStatus.value = _sshStatus.value.copy(
             isRunning = true,
-            port = port
+            port = effectivePort
         )
         return true
     }
 
     fun stopServer() {
+        if (rootShellManager.isDeviceRooted()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    rootShellManager.execRoot("iptables -t nat -D PREROUTING -p tcp --dport 22 -j REDIRECT --to-ports 2222")
+                } catch (_: Exception) {}
+            }
+        }
         _sshStatus.value = _sshStatus.value.copy(
             isRunning = false,
             activeSessionCount = 0

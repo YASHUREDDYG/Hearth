@@ -28,13 +28,19 @@ import app.hearth.ui.theme.HearthTheme
 @Composable
 fun TerminalScreen(
     outputLines: List<TerminalOutputLine> = emptyList(),
+    useRoot: Boolean = false,
+    isRooted: Boolean = false,
     onExecuteCommand: (String) -> Unit = {},
-    onClearConsole: () -> Unit = {}
+    onClearConsole: () -> Unit = {},
+    onToggleUseRoot: (Boolean) -> Unit = {}
 ) {
     TerminalScreenContent(
         outputLines = outputLines,
+        useRoot = useRoot,
+        isRooted = isRooted,
         onExecuteCommand = onExecuteCommand,
-        onClearConsole = onClearConsole
+        onClearConsole = onClearConsole,
+        onToggleUseRoot = onToggleUseRoot
     )
 }
 
@@ -42,8 +48,11 @@ fun TerminalScreen(
 @Composable
 fun TerminalScreenContent(
     outputLines: List<TerminalOutputLine>,
+    useRoot: Boolean = false,
+    isRooted: Boolean = false,
     onExecuteCommand: (String) -> Unit,
-    onClearConsole: () -> Unit
+    onClearConsole: () -> Unit,
+    onToggleUseRoot: (Boolean) -> Unit
 ) {
     var commandInput by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -53,9 +62,10 @@ fun TerminalScreenContent(
         "ls -la",
         "df -h",
         "free -m",
-        "uptime",
-        "netstat",
-        "ps",
+        "su -c id",
+        "iptables -L",
+        "dmesg | tail -n 20",
+        "mount",
         "cat /proc/meminfo"
     )
 
@@ -70,21 +80,47 @@ fun TerminalScreenContent(
             TopAppBar(
                 title = {
                     Column {
-                        Text(
-                            text = "Terminal PTY Console",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Terminal PTY Console",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold
+                                )
                             )
-                        )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (useRoot) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = if (useRoot) "ROOT [su]" else "USER [sh]",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = if (useRoot) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
-                            text = "root@hearth-device • Real ProcessBuilder Shell",
+                            text = if (useRoot) "root@hearth-device • Direct SU ProcessBuilder Shell" else "user@hearth-device • Standard ProcessBuilder Shell",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 },
                 actions = {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
+                        Text(
+                            text = "Root SU",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Switch(
+                            checked = useRoot,
+                            onCheckedChange = onToggleUseRoot,
+                            modifier = Modifier.height(28.dp)
+                        )
+                    }
                     IconButton(onClick = onClearConsole) {
                         Icon(
                             imageVector = Icons.Rounded.CleaningServices,
@@ -169,8 +205,9 @@ fun TerminalScreenContent(
                             ),
                             color = when {
                                 line.isError -> Color(0xFFF44336)
-                                line.text.startsWith("root@") || line.text.startsWith("$") -> Color(0xFF4CAF50)
+                                line.text.startsWith("root@") || line.text.startsWith("#") || line.text.startsWith("$") -> Color(0xFF4CAF50)
                                 line.text.startsWith("OS:") || line.text.startsWith("Kernel:") -> Color(0xFF00BCD4)
+                                line.text.startsWith("[SYSTEM]") -> Color(0xFFFF9800)
                                 else -> Color(0xFFE0E0E0)
                             }
                         )
@@ -193,23 +230,28 @@ fun TerminalScreenContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "$",
+                        text = if (useRoot) "#" else "$",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     )
 
                     OutlinedTextField(
                         value = commandInput,
                         onValueChange = { commandInput = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Enter terminal command...", style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)) },
+                        placeholder = {
+                            Text(
+                                if (useRoot) "Enter root command (su -c)..." else "Enter terminal command...",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                            )
+                        },
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                         shape = RoundedCornerShape(20.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            focusedBorderColor = if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outline
                         ),
                         singleLine = true
@@ -226,12 +268,12 @@ fun TerminalScreenContent(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
                             contentDescription = "Run Command",
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = if (useRoot) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
                         )
                     }
                 }
@@ -248,10 +290,13 @@ fun TerminalScreenPreview() {
             outputLines = listOf(
                 TerminalOutputLine("Hearth Real ProcessBuilder Terminal Engine [v1.0]"),
                 TerminalOutputLine("root@hearth-device:~# id"),
-                TerminalOutputLine("uid=10243(u0_a243) gid=10243(u0_a243) groups=10243(u0_a243)")
+                TerminalOutputLine("uid=0(root) gid=0(root) groups=0(root)")
             ),
+            useRoot = true,
+            isRooted = true,
             onExecuteCommand = {},
-            onClearConsole = {}
+            onClearConsole = {},
+            onToggleUseRoot = {}
         )
     }
 }

@@ -5,16 +5,21 @@ import app.hearth.core.model.AlertSeverity
 import app.hearth.core.model.BatteryThermalState
 import app.hearth.core.model.SafetyStatus
 import app.hearth.core.model.SentryConfig
+import app.hearth.core.root.RootShellManager
 import app.hearth.server.notifier.HealthAlertNotifier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class BatteryThermalManager @Inject constructor(
-    private val healthAlertNotifier: HealthAlertNotifier
+    private val healthAlertNotifier: HealthAlertNotifier,
+    private val rootShellManager: RootShellManager
 ) {
     private val _sentryConfig = MutableStateFlow(SentryConfig())
     val sentryConfig: StateFlow<SentryConfig> = _sentryConfig.asStateFlow()
@@ -39,6 +44,7 @@ class BatteryThermalManager @Inject constructor(
         val config = _sentryConfig.value
         val isOverheated = currentTemp >= config.maxTempCelsius
         val isChargeLimitReached = currentLevel >= config.targetThresholdPercent
+        val isRooted = rootShellManager.isDeviceRooted()
 
         val safetyStatus = when {
             isOverheated -> SafetyStatus.CRITICAL
@@ -47,10 +53,27 @@ class BatteryThermalManager @Inject constructor(
         }
 
         val shouldThrottle = isOverheated && config.autoThrottleOnOverheat
-        val effectiveCharging = if (config.enableProtection && (isOverheated || isChargeLimitReached)) {
+        val shouldHaltCharging = config.enableProtection && (isOverheated || isChargeLimitReached)
+        val effectiveCharging = if (shouldHaltCharging) {
             false
         } else {
             isCharging
+        }
+
+        if (isRooted && config.enableProtection) {
+            val enableChargeSysfs = !shouldHaltCharging
+            val sysfsCmd = if (enableChargeSysfs) {
+                "echo 1 > /sys/class/power_supply/battery/charging_enabled || echo 1 > /sys/class/power_supply/battery/battery_charging_enabled || echo 0 > /sys/class/power_supply/battery/store_mode"
+            } else {
+                "echo 0 > /sys/class/power_supply/battery/charging_enabled || echo 0 > /sys/class/power_supply/battery/battery_charging_enabled || echo 1 > /sys/class/power_supply/battery/store_mode"
+            }
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    rootShellManager.execRoot(sysfsCmd)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
         }
 
         val newState = BatteryThermalState(
@@ -59,7 +82,8 @@ class BatteryThermalManager @Inject constructor(
             isCharging = effectiveCharging,
             isThermalThrottling = shouldThrottle,
             safetyStatus = safetyStatus,
-            chargeLimitPercent = config.targetThresholdPercent
+            chargeLimitPercent = config.targetThresholdPercent,
+            isRootHardwareControlActive = isRooted && config.enableProtection
         )
 
         _thermalState.value = newState

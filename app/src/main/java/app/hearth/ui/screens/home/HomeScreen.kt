@@ -44,6 +44,7 @@ fun HomeScreen(
     val telemetry by viewModel.telemetry.collectAsState()
     val templates by viewModel.templates.collectAsState()
     val snapshots by viewModel.snapshots.collectAsState()
+    val isRooted by viewModel.isRooted.collectAsState()
 
     HomeScreenContent(
         userRole = userRole,
@@ -53,6 +54,7 @@ fun HomeScreen(
         sessionPin = viewModel.sessionPin,
         templates = templates,
         snapshots = snapshots,
+        isRooted = isRooted,
         onToggleUserRole = viewModel::toggleUserRole,
         onToggleTemplate = viewModel::toggleTemplate,
         onCreateSnapshot = viewModel::createSnapshot
@@ -68,6 +70,7 @@ fun HomeScreenContent(
     sessionPin: String,
     templates: List<AppTemplate>,
     snapshots: List<Snapshot>,
+    isRooted: Boolean = false,
     onToggleUserRole: () -> Unit,
     onToggleTemplate: (String) -> Unit,
     onCreateSnapshot: () -> Unit
@@ -85,11 +88,18 @@ fun HomeScreenContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text(
-                        text = if (userRole == UserRole.ADMIN) "Admin Dashboard" else "Family Home",
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (userRole == UserRole.ADMIN) "Admin Dashboard" else "Family Home",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        HearthChip(
+                            text = if (isRooted) "SU Root Active" else "Unrooted",
+                            containerColor = if (isRooted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (isRooted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         text = if (userRole == UserRole.ADMIN) "Server & Infrastructure Node" else "Simplified Home Controls",
                         style = MaterialTheme.typography.bodyMedium,
@@ -683,6 +693,7 @@ fun HomeScreenPreview() {
             sessionPin = "123456",
             templates = emptyList(),
             snapshots = emptyList(),
+            isRooted = true,
             onToggleUserRole = {},
             onToggleTemplate = {},
             onCreateSnapshot = {}

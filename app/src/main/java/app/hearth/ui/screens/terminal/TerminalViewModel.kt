@@ -3,6 +3,7 @@ package app.hearth.ui.screens.terminal
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hearth.core.model.TerminalOutputLine
+import app.hearth.core.root.RootShellManager
 import app.hearth.server.manager.TerminalManager
 import app.hearth.server.shell.RealShellEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -13,10 +14,22 @@ import javax.inject.Inject
 @HiltViewModel
 class TerminalViewModel @Inject constructor(
     private val terminalManager: TerminalManager,
-    private val realShellEngine: RealShellEngine
+    private val realShellEngine: RealShellEngine,
+    private val rootShellManager: RootShellManager
 ) : ViewModel() {
 
     val outputLines: StateFlow<List<TerminalOutputLine>> = terminalManager.outputHistory
+    val useRoot: StateFlow<Boolean> = realShellEngine.useRoot
+    val isRooted: StateFlow<Boolean> = rootShellManager.isRooted
+
+    fun toggleUseRoot(enabled: Boolean) {
+        try {
+            realShellEngine.setUseRoot(enabled)
+            terminalManager.setUseRoot(enabled)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 
     fun executeCommand(command: String) {
         val trimmed = command.trim()

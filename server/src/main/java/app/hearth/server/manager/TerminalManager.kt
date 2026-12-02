@@ -28,6 +28,11 @@ class TerminalManager @Inject constructor(
     )
     val commandHistory: StateFlow<List<String>> = _commandHistory.asStateFlow()
 
+    fun setUseRoot(enabled: Boolean) {
+        val mode = if (enabled) "Root SU mode enabled (su -c)" else "Standard shell mode enabled (/system/bin/sh)"
+        _outputHistory.value = _outputHistory.value + TerminalOutputLine("[SYSTEM] $mode")
+    }
+
     fun executeCommand(command: String): String {
         val trimmed = command.trim()
         if (trimmed.isEmpty()) return ""
@@ -51,6 +56,8 @@ class TerminalManager @Inject constructor(
                   df -h        - Show disk usage
                   free -m      - Show memory usage
                   clear        - Clear console output
+                  iptables -L  - Show packet filter rules (Root)
+                  dmesg        - Print kernel ring buffer (Root)
             """.trimIndent()
             trimmed == "htop" -> """
                   1  [|||||||||||||||           24.2%]   Tasks: 18, 43 thr; 1 running

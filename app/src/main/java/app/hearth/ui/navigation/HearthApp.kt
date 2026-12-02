@@ -150,10 +150,15 @@ fun HearthApp() {
                         is TerminalRoute -> NavEntry(key) {
                             val viewModel: TerminalViewModel = viewModel()
                             val outputLines by viewModel.outputLines.collectAsState()
+                            val useRoot by viewModel.useRoot.collectAsState()
+                            val isRooted by viewModel.isRooted.collectAsState()
                             TerminalScreen(
                                 outputLines = outputLines,
+                                useRoot = useRoot,
+                                isRooted = isRooted,
                                 onExecuteCommand = viewModel::executeCommand,
-                                onClearConsole = viewModel::clearConsole
+                                onClearConsole = viewModel::clearConsole,
+                                onToggleUseRoot = viewModel::toggleUseRoot
                             )
                         }
                         is RoutinesRoute -> NavEntry(key) { RoutinesScreen() }
