@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "app.hearth.ui-release-39:/color/vector_tint_color.xml",
+        "source": "app.hearth.ui-ui-17:/color/vector_tint_color.xml"
+    },
+    {
+        "merged": "app.hearth.ui-release-39:/color/vector_tint_theme_color.xml",
+        "source": "app.hearth.ui-ui-17:/color/vector_tint_theme_color.xml"
+    }
+]

@@ -1,0 +1,9 @@
+app.hearth.core-pngs-0 C:\Users\gudib\AndroidStudioProjects\Hearth\core\build\generated\res\pngs\debug
+app.hearth.core-updated_navigation_xml-1 C:\Users\gudib\AndroidStudioProjects\Hearth\core\build\generated\updated_navigation_xml\debug
+app.hearth.core-mergeDebugResources-2 C:\Users\gudib\AndroidStudioProjects\Hearth\core\build\intermediates\incremental\debug\mergeDebugResources\merged.dir
+app.hearth.core-mergeDebugResources-3 C:\Users\gudib\AndroidStudioProjects\Hearth\core\build\intermediates\incremental\debug\mergeDebugResources\stripped.dir
+app.hearth.core-debug-4 C:\Users\gudib\AndroidStudioProjects\Hearth\core\build\intermediates\merged_res\debug\mergeDebugResources
+app.hearth.core-debug-5 C:\Users\gudib\AndroidStudioProjects\Hearth\core\build\intermediates\packaged_res\debug\packageDebugResources
+app.hearth.core-debug-6 C:\Users\gudib\AndroidStudioProjects\Hearth\core\src\debug\res
+app.hearth.core-main-7 C:\Users\gudib\AndroidStudioProjects\Hearth\core\src\main\res
+gradleHome-0 C:\Users\gudib\.gradle

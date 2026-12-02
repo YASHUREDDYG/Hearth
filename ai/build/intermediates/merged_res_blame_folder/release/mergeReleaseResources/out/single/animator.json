@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "app.hearth.ai-release-11:/animator/fragment_open_enter.xml",
+        "source": "app.hearth.ai-fragment-1.5.1-7:/animator/fragment_open_enter.xml"
+    },
+    {
+        "merged": "app.hearth.ai-release-11:/animator/fragment_close_enter.xml",
+        "source": "app.hearth.ai-fragment-1.5.1-7:/animator/fragment_close_enter.xml"
+    },
+    {
+        "merged": "app.hearth.ai-release-11:/animator/fragment_fade_exit.xml",
+        "source": "app.hearth.ai-fragment-1.5.1-7:/animator/fragment_fade_exit.xml"
+    },
+    {
+        "merged": "app.hearth.ai-release-11:/animator/fragment_close_exit.xml",
+        "source": "app.hearth.ai-fragment-1.5.1-7:/animator/fragment_close_exit.xml"
+    },
+    {
+        "merged": "app.hearth.ai-release-11:/animator/fragment_open_exit.xml",
+        "source": "app.hearth.ai-fragment-1.5.1-7:/animator/fragment_open_exit.xml"
+    },
+    {
+        "merged": "app.hearth.ai-release-11:/animator/fragment_fade_enter.xml",
+        "source": "app.hearth.ai-fragment-1.5.1-7:/animator/fragment_fade_enter.xml"
+    }
+]

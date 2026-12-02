@@ -1,0 +1,22 @@
+[
+    {
+        "merged": "app.hearth.ui-release-39:/layout/ime_base_split_test_activity.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout/ime_base_split_test_activity.xml"
+    },
+    {
+        "merged": "app.hearth.ui-release-39:/layout/custom_dialog.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout/custom_dialog.xml"
+    },
+    {
+        "merged": "app.hearth.ui-release-39:/layout/notification_template_part_time.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout/notification_template_part_time.xml"
+    },
+    {
+        "merged": "app.hearth.ui-release-39:/layout/notification_template_part_chronometer.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout/notification_template_part_chronometer.xml"
+    },
+    {
+        "merged": "app.hearth.ui-release-39:/layout/ime_secondary_split_test_activity.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout/ime_secondary_split_test_activity.xml"
+    }
+]

@@ -1,0 +1,9 @@
+app.hearth.dashboardapi.dashboard-api-pngs-0 C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\generated\res\pngs\release
+app.hearth.dashboardapi.dashboard-api-updated_navigation_xml-1 C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\generated\updated_navigation_xml\release
+app.hearth.dashboardapi.dashboard-api-mergeReleaseResources-2 C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+app.hearth.dashboardapi.dashboard-api-mergeReleaseResources-3 C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+app.hearth.dashboardapi.dashboard-api-release-4 C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\merged_res\release\mergeReleaseResources
+app.hearth.dashboardapi.dashboard-api-release-5 C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\packaged_res\release\packageReleaseResources
+app.hearth.dashboardapi.dashboard-api-main-6 C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\src\main\res
+app.hearth.dashboardapi.dashboard-api-release-7 C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\src\release\res
+gradleHome-0 C:\Users\gudib\.gradle

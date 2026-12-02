@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "app.hearth.ai-release-11:/layout/custom_dialog.xml",
+        "source": "app.hearth.ai-core-1.8.0-6:/layout/custom_dialog.xml"
+    },
+    {
+        "merged": "app.hearth.ai-release-11:/layout/notification_template_part_chronometer.xml",
+        "source": "app.hearth.ai-core-1.8.0-6:/layout/notification_template_part_chronometer.xml"
+    },
+    {
+        "merged": "app.hearth.ai-release-11:/layout/notification_template_part_time.xml",
+        "source": "app.hearth.ai-core-1.8.0-6:/layout/notification_template_part_time.xml"
+    }
+]

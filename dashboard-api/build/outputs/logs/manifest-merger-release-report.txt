@@ -1,0 +1,16 @@
+-- Merging decision tree log ---
+manifest
+ADDED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml:2:13-83
+INJECTED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml:2:13-83
+	package
+		INJECTED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml
+	xmlns:android
+		ADDED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml:2:23-81
+uses-sdk
+INJECTED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml reason: use-sdk injection requested
+INJECTED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml
+INJECTED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml
+	android:targetSdkVersion
+		INJECTED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml
+	android:minSdkVersion
+		INJECTED from C:\Users\gudib\AndroidStudioProjects\Hearth\dashboard-api\build\intermediates\tmp\ProcessLibraryManifest\release\tempAndroidManifest5339082458801774330.xml

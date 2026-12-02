@@ -1,0 +1,9 @@
+app.hearth.server-pngs-0 C:\Users\gudib\AndroidStudioProjects\Hearth\server\build\generated\res\pngs\release
+app.hearth.server-updated_navigation_xml-1 C:\Users\gudib\AndroidStudioProjects\Hearth\server\build\generated\updated_navigation_xml\release
+app.hearth.server-mergeReleaseResources-2 C:\Users\gudib\AndroidStudioProjects\Hearth\server\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+app.hearth.server-mergeReleaseResources-3 C:\Users\gudib\AndroidStudioProjects\Hearth\server\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+app.hearth.server-release-4 C:\Users\gudib\AndroidStudioProjects\Hearth\server\build\intermediates\merged_res\release\mergeReleaseResources
+app.hearth.server-release-5 C:\Users\gudib\AndroidStudioProjects\Hearth\server\build\intermediates\packaged_res\release\packageReleaseResources
+app.hearth.server-main-6 C:\Users\gudib\AndroidStudioProjects\Hearth\server\src\main\res
+app.hearth.server-release-7 C:\Users\gudib\AndroidStudioProjects\Hearth\server\src\release\res
+gradleHome-0 C:\Users\gudib\.gradle

@@ -1,0 +1,18 @@
+[
+    {
+        "merged": "app.hearth.cluster-release-11:/drawable/notification_icon_background.xml",
+        "source": "app.hearth.cluster-core-1.8.0-6:/drawable/notification_icon_background.xml"
+    },
+    {
+        "merged": "app.hearth.cluster-release-11:/drawable/notification_bg_low.xml",
+        "source": "app.hearth.cluster-core-1.8.0-6:/drawable/notification_bg_low.xml"
+    },
+    {
+        "merged": "app.hearth.cluster-release-11:/drawable/notification_tile_bg.xml",
+        "source": "app.hearth.cluster-core-1.8.0-6:/drawable/notification_tile_bg.xml"
+    },
+    {
+        "merged": "app.hearth.cluster-release-11:/drawable/notification_bg.xml",
+        "source": "app.hearth.cluster-core-1.8.0-6:/drawable/notification_bg.xml"
+    }
+]

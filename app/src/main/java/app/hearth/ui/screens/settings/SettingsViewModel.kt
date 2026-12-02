@@ -1,0 +1,46 @@
+package app.hearth.ui.screens.settings
+
+import androidx.lifecycle.ViewModel
+import app.hearth.core.model.AlertConfig
+import app.hearth.core.model.AlertEvent
+import app.hearth.core.model.SentryConfig
+import app.hearth.core.model.SnapshotConfig
+import app.hearth.server.manager.BatteryThermalManager
+import app.hearth.server.manager.SnapshotManager
+import app.hearth.server.notifier.HealthAlertNotifier
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.StateFlow
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val batteryThermalManager: BatteryThermalManager,
+    private val healthAlertNotifier: HealthAlertNotifier,
+    private val snapshotManager: SnapshotManager
+) : ViewModel() {
+
+    val sentryConfig: StateFlow<SentryConfig> = batteryThermalManager.sentryConfig
+    val alertConfig: StateFlow<AlertConfig> = healthAlertNotifier.alertConfig
+    val snapshotConfig: StateFlow<SnapshotConfig> = snapshotManager.snapshotConfig
+    val alertHistory: StateFlow<List<AlertEvent>> = healthAlertNotifier.alertHistory
+
+    fun updateSentryConfig(config: SentryConfig) {
+        batteryThermalManager.updateConfig(config)
+    }
+
+    fun updateAlertConfig(config: AlertConfig) {
+        healthAlertNotifier.updateConfig(config)
+    }
+
+    fun updateSnapshotConfig(config: SnapshotConfig) {
+        snapshotManager.updateConfig(config)
+    }
+
+    fun sendTestAlert(): AlertEvent? {
+        return healthAlertNotifier.sendTestAlert()
+    }
+
+    fun clearAlertHistory() {
+        healthAlertNotifier.clearHistory()
+    }
+}

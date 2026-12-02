@@ -1,0 +1,9 @@
+app.hearth.cluster-pngs-0 C:\Users\gudib\AndroidStudioProjects\Hearth\cluster\build\generated\res\pngs\debug
+app.hearth.cluster-updated_navigation_xml-1 C:\Users\gudib\AndroidStudioProjects\Hearth\cluster\build\generated\updated_navigation_xml\debug
+app.hearth.cluster-mergeDebugResources-2 C:\Users\gudib\AndroidStudioProjects\Hearth\cluster\build\intermediates\incremental\debug\mergeDebugResources\merged.dir
+app.hearth.cluster-mergeDebugResources-3 C:\Users\gudib\AndroidStudioProjects\Hearth\cluster\build\intermediates\incremental\debug\mergeDebugResources\stripped.dir
+app.hearth.cluster-debug-4 C:\Users\gudib\AndroidStudioProjects\Hearth\cluster\build\intermediates\merged_res\debug\mergeDebugResources
+app.hearth.cluster-debug-5 C:\Users\gudib\AndroidStudioProjects\Hearth\cluster\build\intermediates\packaged_res\debug\packageDebugResources
+app.hearth.cluster-debug-6 C:\Users\gudib\AndroidStudioProjects\Hearth\cluster\src\debug\res
+app.hearth.cluster-main-7 C:\Users\gudib\AndroidStudioProjects\Hearth\cluster\src\main\res
+gradleHome-0 C:\Users\gudib\.gradle

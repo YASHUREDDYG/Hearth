@@ -1,0 +1,18 @@
+[
+    {
+        "merged": "app.hearth.ui-release-39:/layout-v21/notification_template_icon_group.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout-v21/notification_template_icon_group.xml"
+    },
+    {
+        "merged": "app.hearth.ui-release-39:/layout-v21/notification_action_tombstone.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout-v21/notification_action_tombstone.xml"
+    },
+    {
+        "merged": "app.hearth.ui-release-39:/layout-v21/notification_template_custom_big.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout-v21/notification_template_custom_big.xml"
+    },
+    {
+        "merged": "app.hearth.ui-release-39:/layout-v21/notification_action.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/layout-v21/notification_action.xml"
+    }
+]

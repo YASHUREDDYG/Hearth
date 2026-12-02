@@ -1,0 +1,6 @@
+[
+    {
+        "merged": "app.hearth.ui-release-39:/drawable-v21/notification_action_background.xml",
+        "source": "app.hearth.ui-core-1.16.0-15:/drawable-v21/notification_action_background.xml"
+    }
+]

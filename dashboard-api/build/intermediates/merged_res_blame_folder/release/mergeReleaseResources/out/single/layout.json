@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "app.hearth.dashboardapi.dashboard-api-release-12:/layout/custom_dialog.xml",
+        "source": "app.hearth.dashboardapi.dashboard-api-core-1.8.0-6:/layout/custom_dialog.xml"
+    },
+    {
+        "merged": "app.hearth.dashboardapi.dashboard-api-release-12:/layout/notification_template_part_time.xml",
+        "source": "app.hearth.dashboardapi.dashboard-api-core-1.8.0-6:/layout/notification_template_part_time.xml"
+    },
+    {
+        "merged": "app.hearth.dashboardapi.dashboard-api-release-12:/layout/notification_template_part_chronometer.xml",
+        "source": "app.hearth.dashboardapi.dashboard-api-core-1.8.0-6:/layout/notification_template_part_chronometer.xml"
+    }
+]
