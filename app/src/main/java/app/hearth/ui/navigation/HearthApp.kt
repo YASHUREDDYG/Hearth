@@ -1,30 +1,59 @@
 package app.hearth.ui.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
 import app.hearth.ui.screens.home.HomeScreen
 import app.hearth.ui.screens.settings.SettingsScreen
 import app.hearth.ui.screens.onboarding.OnboardingScreen
+import app.hearth.ui.screens.AiChatScreen
+import app.hearth.ui.screens.TerminalScreen
+import app.hearth.ui.screens.RoutinesScreen
+import app.hearth.ui.screens.SpacesScreen
+import app.hearth.ui.screens.VaultScreen
+import app.hearth.ui.screens.PulseScreen
+import app.hearth.ui.screens.ClusterScreen
 
 @Serializable
 object HomeRoute
+
+@Serializable
+object SpacesRoute
+
+@Serializable
+object AiChatRoute
+
+@Serializable
+object VaultRoute
+
+@Serializable
+object PulseRoute
+
+@Serializable
+object TerminalRoute
+
+@Serializable
+object RoutinesRoute
+
+@Serializable
+object ClusterRoute
 
 @Serializable
 object SettingsRoute
@@ -32,48 +61,63 @@ object SettingsRoute
 @Serializable
 object OnboardingRoute
 
+data class NavDestination(
+    val route: Any,
+    val label: String,
+    val icon: ImageVector
+)
+
 @Composable
 fun HearthApp() {
     val backStack = remember { mutableStateListOf<Any>(OnboardingRoute) }
 
+    val navItems = listOf(
+        NavDestination(HomeRoute, "Home", Icons.Rounded.Home),
+        NavDestination(SpacesRoute, "Spaces", Icons.Rounded.GridView),
+        NavDestination(AiChatRoute, "AI", Icons.Rounded.AutoAwesome),
+        NavDestination(VaultRoute, "Vault", Icons.Rounded.FolderZip),
+        NavDestination(PulseRoute, "Pulse", Icons.Rounded.MonitorHeart),
+        NavDestination(TerminalRoute, "Terminal", Icons.Rounded.Terminal),
+        NavDestination(RoutinesRoute, "Routines", Icons.Rounded.AutoFixHigh),
+        NavDestination(ClusterRoute, "Cluster", Icons.Rounded.Hub),
+        NavDestination(SettingsRoute, "Settings", Icons.Rounded.Settings)
+    )
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            // Floating Pill Navigation Bar
             val currentRoute = backStack.lastOrNull()
-            if (currentRoute is HomeRoute || currentRoute is SettingsRoute) {
+            if (currentRoute != null && currentRoute !is OnboardingRoute) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(32.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 6.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                     ) {
-                        NavItem(
-                            icon = Icons.Rounded.Home,
-                            selected = currentRoute is HomeRoute,
-                            onClick = {
-                                if (currentRoute !is HomeRoute) {
-                                    backStack.add(HomeRoute)
-                                }
+                        LazyRow(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items(navItems) { item ->
+                                val selected = currentRoute::class == item.route::class
+                                NavPillItem(
+                                    item = item,
+                                    selected = selected,
+                                    onClick = {
+                                        if (!selected) {
+                                            backStack.add(item.route)
+                                        }
+                                    }
+                                )
                             }
-                        )
-                        NavItem(
-                            icon = Icons.Rounded.Settings,
-                            selected = currentRoute is SettingsRoute,
-                            onClick = {
-                                if (currentRoute !is SettingsRoute) {
-                                    backStack.add(SettingsRoute)
-                                }
-                            }
-                        )
+                        }
                     }
                 }
             }
@@ -86,6 +130,13 @@ fun HearthApp() {
                 entryProvider = { key ->
                     when (key) {
                         is HomeRoute -> NavEntry(key) { HomeScreen() }
+                        is SpacesRoute -> NavEntry(key) { SpacesScreen() }
+                        is AiChatRoute -> NavEntry(key) { AiChatScreen() }
+                        is VaultRoute -> NavEntry(key) { VaultScreen() }
+                        is PulseRoute -> NavEntry(key) { PulseScreen() }
+                        is TerminalRoute -> NavEntry(key) { TerminalScreen() }
+                        is RoutinesRoute -> NavEntry(key) { RoutinesScreen() }
+                        is ClusterRoute -> NavEntry(key) { ClusterScreen() }
                         is SettingsRoute -> NavEntry(key) { SettingsScreen() }
                         is OnboardingRoute -> NavEntry(key) {
                             OnboardingScreen(onGetStarted = {
@@ -102,20 +153,35 @@ fun HearthApp() {
 }
 
 @Composable
-fun NavItem(
-    icon: ImageVector,
+fun NavPillItem(
+    item: NavDestination,
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = tint,
-        modifier = Modifier
-            .size(32.dp)
-            .clip(CircleShape)
-            .clickable { onClick() }
-            .padding(4.dp)
-    )
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        modifier = Modifier.height(38.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.label,
+                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            if (selected) {
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+        }
+    }
 }

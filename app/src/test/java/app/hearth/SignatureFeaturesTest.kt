@@ -1,5 +1,7 @@
 package app.hearth
 
+import app.hearth.ai.OnDeviceAiEngine
+import app.hearth.cluster.ClusterMeshManager
 import app.hearth.core.model.AlertChannel
 import app.hearth.core.model.AlertConfig
 import app.hearth.core.model.AlertSeverity
@@ -11,7 +13,13 @@ import app.hearth.core.model.SnapshotConfig
 import app.hearth.core.model.TemplateStatus
 import app.hearth.core.model.UserRole
 import app.hearth.server.manager.BatteryThermalManager
+import app.hearth.server.manager.ProotAlpineManager
+import app.hearth.server.manager.RoutineEngine
 import app.hearth.server.manager.SnapshotManager
+import app.hearth.server.manager.SshSftpServerManager
+import app.hearth.server.manager.TerminalManager
+import app.hearth.server.manager.TunnelManager
+import app.hearth.server.manager.WebDeployManager
 import app.hearth.server.notifier.HealthAlertNotifier
 import app.hearth.server.repository.TemplateDeploymentRepository
 import app.hearth.ui.screens.home.HomeViewModel
@@ -39,6 +47,15 @@ class SignatureFeaturesTest {
     private lateinit var templateRepository: TemplateDeploymentRepository
     private lateinit var snapshotManager: SnapshotManager
 
+    private lateinit var prootAlpineManager: ProotAlpineManager
+    private lateinit var sshSftpServerManager: SshSftpServerManager
+    private lateinit var tunnelManager: TunnelManager
+    private lateinit var webDeployManager: WebDeployManager
+    private lateinit var terminalManager: TerminalManager
+    private lateinit var routineEngine: RoutineEngine
+    private lateinit var onDeviceAiEngine: OnDeviceAiEngine
+    private lateinit var clusterMeshManager: ClusterMeshManager
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
@@ -46,6 +63,15 @@ class SignatureFeaturesTest {
         batteryThermalManager = BatteryThermalManager(healthAlertNotifier)
         templateRepository = TemplateDeploymentRepository()
         snapshotManager = SnapshotManager()
+
+        prootAlpineManager = ProotAlpineManager()
+        sshSftpServerManager = SshSftpServerManager()
+        tunnelManager = TunnelManager()
+        webDeployManager = WebDeployManager()
+        terminalManager = TerminalManager(prootAlpineManager)
+        routineEngine = RoutineEngine(healthAlertNotifier, snapshotManager, prootAlpineManager)
+        onDeviceAiEngine = OnDeviceAiEngine()
+        clusterMeshManager = ClusterMeshManager()
     }
 
     @After
@@ -77,10 +103,9 @@ class SignatureFeaturesTest {
         )
 
         assertEquals(SafetyStatus.WARNING, state.safetyStatus)
-        assertFalse(state.isCharging) // Protection halts charging
+        assertFalse(state.isCharging)
         assertFalse(state.isThermalThrottling)
 
-        // Verify alert was dispatched
         val alerts = healthAlertNotifier.alertHistory.value
         assertTrue(alerts.any { it.channel == AlertChannel.BATTERY_FULL })
     }
@@ -89,7 +114,7 @@ class SignatureFeaturesTest {
     fun `battery sentry triggers critical and throttling on temperature overheat`() {
         val state = batteryThermalManager.evaluateState(
             currentLevel = 70,
-            currentTemp = 46.5f, // > 45.0°C limit
+            currentTemp = 46.5f,
             isCharging = true
         )
 
@@ -97,7 +122,6 @@ class SignatureFeaturesTest {
         assertTrue(state.isThermalThrottling)
         assertFalse(state.isCharging)
 
-        // Verify critical alert was dispatched
         val alerts = healthAlertNotifier.alertHistory.value
         assertTrue(alerts.any { it.severity == AlertSeverity.CRITICAL && it.channel == AlertChannel.BATTERY_HIGH_TEMP })
     }
@@ -114,7 +138,6 @@ class SignatureFeaturesTest {
             isCharging = true
         )
 
-        // With new config (90% limit, 50°C max temp), 85% charge and 46°C should be NORMAL
         assertEquals(SafetyStatus.NORMAL, state.safetyStatus)
         assertTrue(state.isCharging)
         assertFalse(state.isThermalThrottling)
@@ -240,5 +263,89 @@ class SignatureFeaturesTest {
 
         viewModel.updateSnapshotConfig(SnapshotConfig(frequency = BackupFrequency.HOURLY))
         assertEquals(BackupFrequency.HOURLY, viewModel.snapshotConfig.value.frequency)
+    }
+
+    // 6. PROOT ALPINE MANAGER TESTS
+    @Test
+    fun `proot alpine manager installs and removes package`() {
+        val initialSize = prootAlpineManager.installedPackages.value.size
+        assertTrue(prootAlpineManager.installPackage("nginx"))
+        assertEquals(initialSize + 1, prootAlpineManager.installedPackages.value.size)
+
+        assertTrue(prootAlpineManager.removePackage("nginx"))
+        assertEquals(initialSize, prootAlpineManager.installedPackages.value.size)
+    }
+
+    @Test
+    fun `proot alpine manager executes commands in container`() {
+        val neofetchOutput = prootAlpineManager.runInAlpine("neofetch")
+        assertTrue(neofetchOutput.contains("Alpine Linux"))
+    }
+
+    // 7. SSH & SFTP SERVER MANAGER TESTS
+    @Test
+    fun `ssh server manager generates key pairs and terminates session`() {
+        val keyPair = sshSftpServerManager.generateNewKeyPair()
+        assertNotNull(keyPair.publicKey)
+
+        val initialSessions = sshSftpServerManager.activeSessions.value.size
+        sshSftpServerManager.terminateSession("sess-01")
+        assertEquals(initialSessions - 1, sshSftpServerManager.activeSessions.value.size)
+    }
+
+    // 8. TUNNEL MANAGER TESTS
+    @Test
+    fun `tunnel manager starts cloudflare and tailscale connections`() {
+        tunnelManager.startCloudflareTunnel("custom.trycloudflare.com")
+        assertTrue(tunnelManager.tunnelStatus.value.cloudflareActive)
+        assertEquals("https://custom.trycloudflare.com", tunnelManager.tunnelStatus.value.cloudflareUrl)
+
+        tunnelManager.connectTailscale()
+        assertTrue(tunnelManager.tunnelStatus.value.tailscaleConnected)
+    }
+
+    // 9. WEB DEPLOY MANAGER TESTS
+    @Test
+    fun `web deploy manager triggers deploy and generates secret`() {
+        val log = webDeployManager.triggerDeploy()
+        assertTrue(log.isSuccess)
+        val secret = webDeployManager.generateNewWebhookSecret()
+        assertTrue(secret.startsWith("whsec_hearth_"))
+    }
+
+    // 10. TERMINAL MANAGER TESTS
+    @Test
+    fun `terminal manager executes quick commands`() {
+        val output = terminalManager.executeCommand("df -h")
+        assertTrue(output.contains("Filesystem"))
+        assertTrue(terminalManager.commandHistory.value.contains("df -h"))
+    }
+
+    // 11. ROUTINE ENGINE TESTS
+    @Test
+    fun `routine engine evaluates thermal trigger and dispatches action`() {
+        val triggered = routineEngine.evaluateTriggers(currentTemp = 48.0f, currentBattery = 70)
+        assertTrue(triggered.isNotEmpty())
+        assertTrue(triggered.any { it.name == "Thermal Overheat Protection" })
+    }
+
+    // 12. ON-DEVICE AI ENGINE TESTS
+    @Test
+    fun `on device ai engine selects model and clears chat`() {
+        onDeviceAiEngine.selectModel("llama-3-8b")
+        assertEquals("llama-3-8b", onDeviceAiEngine.activeModel.value.id)
+
+        onDeviceAiEngine.clearChat()
+        assertEquals(1, onDeviceAiEngine.chatHistory.value.size)
+    }
+
+    // 13. CLUSTER MESH MANAGER TESTS
+    @Test
+    fun `cluster mesh manager pairs device and offloads tasks`() {
+        val node = clusterMeshManager.pairDevice("Pixel 8 Worker", "123-456")
+        assertNotNull(node.id)
+
+        val task = clusterMeshManager.offloadTask("AI Inference", node.id)
+        assertEquals("AI Inference", task.name)
     }
 }

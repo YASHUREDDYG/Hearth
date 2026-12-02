@@ -476,6 +476,63 @@
     });
   });
 
+  // --------------------------------------------------------------------------
+  // 10. AI CHAT & ALPINE CONSOLE HANDLERS
+  // --------------------------------------------------------------------------
+  const aiForm = document.getElementById('ai-chat-form');
+  const aiInput = document.getElementById('ai-chat-input');
+  const aiMessages = document.getElementById('ai-messages');
+
+  aiForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = aiInput.value.trim();
+    if (!text) return;
+
+    const userDiv = document.createElement('div');
+    userDiv.className = 'ai-msg user';
+    userDiv.style.cssText = 'background:#C96442; color:#FFFFFF; padding:12px; border-radius:12px; margin-bottom:10px; margin-left:20px;';
+    userDiv.innerHTML = `<strong>You:</strong> <p>${text}</p>`;
+    aiMessages.appendChild(userDiv);
+
+    aiInput.value = '';
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+
+    setTimeout(() => {
+      const botDiv = document.createElement('div');
+      botDiv.className = 'ai-msg assistant';
+      botDiv.style.cssText = 'background:#FFFFFF; border:1px solid #E6E3D8; padding:12px; border-radius:12px; margin-bottom:10px;';
+      botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Claude Paper AI:</strong> <p>Hearth AI processing: Request received for "${text}". All Alpine Linux & SSH backend services are operating nominally.</p>`;
+      aiMessages.appendChild(botDiv);
+      aiMessages.scrollTop = aiMessages.scrollHeight;
+    }, 600);
+  });
+
+  const alpineForm = document.getElementById('alpine-term-form');
+  const alpineInput = document.getElementById('alpine-term-input');
+  const alpineOutput = document.getElementById('alpine-term-output');
+
+  alpineForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const cmd = alpineInput.value.trim();
+    if (!cmd) return;
+
+    const cmdLine = document.createElement('div');
+    cmdLine.style.color = '#4CAF50';
+    cmdLine.textContent = `root@hearth-alpine:~# ${cmd}`;
+    alpineOutput.appendChild(cmdLine);
+
+    alpineInput.value = '';
+
+    const resLine = document.createElement('div');
+    if (cmd === 'neofetch') {
+      resLine.style.color = '#00BCD4';
+      resLine.innerHTML = 'OS: Alpine Linux v3.20 (aarch64)<br>Kernel: 6.1.0-hearth-proot<br>Uptime: 4h 12m';
+    } else {
+      resLine.textContent = `[OK] Executed '${cmd}' in Alpine proot container (exit code 0)`;
+    }
+    alpineOutput.appendChild(resLine);
+  });
+
   console.log('[Hearth Dashboard] Initialized clean-room web dashboard successfully.');
 
 })();

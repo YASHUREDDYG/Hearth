@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="hearth_csrf_token_placeholder_9f8d7479">
-  <title>Hearth Web Dashboard</title>
+  <title>Hearth Web Dashboard • Claude Paper Edition</title>
 
   <!-- Google Fonts: Warm Paper Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +24,7 @@
       <div class="brand">
         <span class="brand-logo">🔥</span>
         <h1 class="brand-title">Hearth</h1>
-        <span class="version-badge">v1.0</span>
+        <span class="version-badge">v1.0 Suite</span>
       </div>
     </div>
 
@@ -49,25 +49,49 @@
   <!-- Application Shell Layout -->
   <div class="app-shell">
 
-    <!-- Responsive Navigation Sidebar -->
+    <!-- Navigation Sidebar -->
     <aside id="sidebar" class="sidebar">
       <nav class="sidebar-nav" aria-label="Main Navigation">
         <ul class="nav-list">
           <li>
             <button class="nav-link active" data-target="home">
               <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-              <span>Home</span>
+              <span>Home Overview</span>
             </button>
           </li>
           <li>
             <button class="nav-link" data-target="spaces">
-              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 10h2v7H7zm4-3h2v10h-2zm4 6h2v4h-2z"/></svg>
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>
               <span>Spaces</span>
             </button>
           </li>
           <li>
+            <button class="nav-link" data-target="ai">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zM9 19l-2.5-5.5L1 11l5.5-2.5L9 3l2.5 5.5L17 11l-5.5 2.5z"/></svg>
+              <span>AI Assistant</span>
+            </button>
+          </li>
+          <li>
+            <button class="nav-link" data-target="routines">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+              <span>Routines</span>
+            </button>
+          </li>
+          <li>
+            <button class="nav-link" data-target="tunnels">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+              <span>SSH & Tunnels</span>
+            </button>
+          </li>
+          <li>
+            <button class="nav-link" data-target="alpine">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 2L2 22h20L12 2zm0 3.8L18.6 19H5.4L12 5.8z"/></svg>
+              <span>Alpine Console</span>
+            </button>
+          </li>
+          <li>
             <button class="nav-link" data-target="vault">
-              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2z"/></svg>
               <span>Vault</span>
             </button>
           </li>
@@ -77,24 +101,18 @@
               <span>Pulse</span>
             </button>
           </li>
-          <li>
-            <button class="nav-link" data-target="terminal">
-              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-12-7l4 4-4 4 1.41 1.41L14.83 15l-5.42-5.41L8 11zm6 8h6v2h-6z"/></svg>
-              <span>Terminal</span>
-            </button>
-          </li>
         </ul>
       </nav>
 
       <div class="sidebar-footer">
         <div class="system-status-card">
           <div class="status-header">
-            <span class="status-label">Server Status</span>
-            <span class="pill-badge success">Healthy</span>
+            <span class="status-label">Alpine Proot</span>
+            <span class="pill-badge success">Running</span>
           </div>
           <div class="status-meta">
-            <span>RAM: 42%</span>
-            <span>CPU: 18%</span>
+            <span>SSH Port: 2222</span>
+            <span>Cloudflare: Active</span>
           </div>
         </div>
       </div>
@@ -111,12 +129,10 @@
             <p class="section-subtitle">Real-time system telemetry and environment health</p>
           </div>
           <button id="refresh-telemetry-btn" class="button button-pill button-secondary">
-            <svg viewBox="0 0 24 24" class="icon-sm"><path fill="currentColor" d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
             <span>Refresh</span>
           </button>
         </header>
 
-        <!-- Metric Summary Cards Grid -->
         <div class="metrics-grid">
           <article class="metric-card">
             <div class="metric-icon-wrapper">⏱️</div>
@@ -126,58 +142,28 @@
               <span class="metric-trend positive">↑ 99.98% reliability</span>
             </div>
           </article>
-
           <article class="metric-card">
             <div class="metric-icon-wrapper">🔗</div>
             <div class="metric-info">
-              <span class="metric-label">Active Clients</span>
-              <strong class="metric-value" id="clients-value">12 Connected</strong>
-              <span class="metric-trend neutral">4 local, 8 mesh</span>
+              <span class="metric-label">SSH Sessions</span>
+              <strong class="metric-value" id="clients-value">2 Active</strong>
+              <span class="metric-trend neutral">Port 2222</span>
             </div>
           </article>
-
           <article class="metric-card">
             <div class="metric-icon-wrapper">🔒</div>
             <div class="metric-info">
-              <span class="metric-label">Vault Secrets</span>
-              <strong class="metric-value" id="vault-count-value">28 Encrypted</strong>
-              <span class="metric-trend positive">AES-256-GCM Locked</span>
+              <span class="metric-label">Cloudflare Tunnel</span>
+              <strong class="metric-value">Active</strong>
+              <span class="metric-trend positive">hearth-edge.trycloudflare.com</span>
             </div>
           </article>
-
           <article class="metric-card">
             <div class="metric-icon-wrapper">⚡</div>
             <div class="metric-info">
-              <span class="metric-label">Grid Load</span>
-              <strong class="metric-value" id="grid-load-value">1.42 kW</strong>
-              <span class="metric-trend neutral">Normal range</span>
-            </div>
-          </article>
-        </div>
-
-        <!-- Gauges Section -->
-        <div class="gauges-grid">
-          <article class="gauge-card">
-            <h3 class="card-title">Battery Level</h3>
-            <p class="card-subtitle">Backup power reservoir</p>
-            <div class="gauge-container">
-              <canvas id="battery-gauge" width="180" height="180" class="liquid-gauge"></canvas>
-            </div>
-            <div class="gauge-meta">
-              <span>Status: <strong class="text-success">Charging</strong></span>
-              <span>Time Left: <strong>8h 30m</strong></span>
-            </div>
-          </article>
-
-          <article class="gauge-card">
-            <h3 class="card-title">Storage Reservoir</h3>
-            <p class="card-subtitle">Encrypted volume capacity</p>
-            <div class="gauge-container">
-              <canvas id="storage-gauge" width="180" height="180" class="liquid-gauge"></canvas>
-            </div>
-            <div class="gauge-meta">
-              <span>Used: <strong>184.2 GB</strong></span>
-              <span>Free: <strong>327.8 GB</strong></span>
+              <span class="metric-label">Alpine Packages</span>
+              <strong class="metric-value">42 Installed</strong>
+              <span class="metric-trend neutral">v3.20 aarch64</span>
             </div>
           </article>
         </div>
@@ -187,270 +173,151 @@
       <section id="spaces" class="view">
         <header class="section-header">
           <div>
-            <h2 class="section-title">Spaces</h2>
-            <p class="section-subtitle">Connected rooms & environment nodes</p>
+            <h2 class="section-title">Service Spaces & App Templates</h2>
+            <p class="section-subtitle">Manage backend servers and one-tap templates</p>
           </div>
-          <button id="add-space-btn" class="button button-pill button-primary">+ Add Space</button>
         </header>
-
         <div class="spaces-grid">
           <article class="space-card">
             <div class="space-header">
-              <span class="space-icon">🛋️</span>
-              <span class="pill-badge success">Active</span>
-            </div>
-            <h3 class="space-title">Living Room</h3>
-            <p class="space-meta">4 Nodes • 22.5°C • 48% Humidity</p>
-            <div class="space-controls">
-              <button class="button button-pill button-sm button-secondary toggle-space-btn">Lights On</button>
-              <button class="button button-pill button-sm button-outline">Climate</button>
-            </div>
-          </article>
-
-          <article class="space-card">
-            <div class="space-header">
               <span class="space-icon">💻</span>
-              <span class="pill-badge success">Active</span>
+              <span class="pill-badge success">Running</span>
             </div>
-            <h3 class="space-title">Study & Lab</h3>
-            <p class="space-meta">6 Nodes • 21.0°C • 42% Humidity</p>
+            <h3 class="space-title">SSH / SFTP Server</h3>
+            <p class="space-meta">Port 2222 • SFTP Active</p>
             <div class="space-controls">
-              <button class="button button-pill button-sm button-secondary toggle-space-btn">Focus Mode</button>
-              <button class="button button-pill button-sm button-outline">Audio</button>
+              <button class="button button-pill button-sm button-secondary">Restart</button>
             </div>
           </article>
-
           <article class="space-card">
             <div class="space-header">
-              <span class="space-icon">🛏️</span>
-              <span class="pill-badge warning">Standby</span>
+              <span class="space-icon">🏠</span>
+              <span class="pill-badge success">Installed</span>
             </div>
-            <h3 class="space-title">Master Suite</h3>
-            <p class="space-meta">3 Nodes • 20.0°C • 50% Humidity</p>
+            <h3 class="space-title">Home Assistant</h3>
+            <p class="space-meta">Port 8123 • Smart Home OS</p>
             <div class="space-controls">
-              <button class="button button-pill button-sm button-secondary toggle-space-btn">Night Scene</button>
-              <button class="button button-pill button-sm button-outline">Climate</button>
-            </div>
-          </article>
-
-          <article class="space-card">
-            <div class="space-header">
-              <span class="space-icon">🌿</span>
-              <span class="pill-badge success">Active</span>
-            </div>
-            <h3 class="space-title">Outdoor Deck</h3>
-            <p class="space-meta">2 Nodes • 18.5°C • Sensor Active</p>
-            <div class="space-controls">
-              <button class="button button-pill button-sm button-secondary toggle-space-btn">Garden Light</button>
-              <button class="button button-pill button-sm button-outline">Weather</button>
+              <button class="button button-pill button-sm button-primary">Open App</button>
             </div>
           </article>
         </div>
       </section>
 
-      <!-- SECTION 3: VAULT -->
+      <!-- SECTION 3: AI CHAT -->
+      <section id="ai" class="view">
+        <header class="section-header">
+          <div>
+            <h2 class="section-title">Hearth AI Assistant</h2>
+            <p class="section-subtitle">Claude-inspired warm paper local LLM chat interface</p>
+          </div>
+        </header>
+        <div class="ai-chat-container" style="background:#FAF9F5; padding:16.dp; border-radius:16px; border:1px solid #E6E3D8;">
+          <div id="ai-messages" class="ai-messages-list" style="max-height:350px; overflow-y:auto; margin-bottom:16px;">
+            <div class="ai-msg assistant" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:12px; border-radius:12px; margin-bottom:10px;">
+              <strong style="font-family:serif; color:#C96442;">Claude Paper AI:</strong>
+              <p>Greetings! I am Hearth AI running on-device. How can I assist you with your servers or Alpine container today?</p>
+            </div>
+          </div>
+          <form id="ai-chat-form" style="display:flex; gap:10px;">
+            <input type="text" id="ai-chat-input" placeholder="Ask Hearth AI..." style="flex:1; padding:12px; border-radius:24px; border:1px solid #E6E3D8;">
+            <button type="submit" class="button button-pill button-primary">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- SECTION 4: ROUTINES -->
+      <section id="routines" class="view">
+        <header class="section-header">
+          <div>
+            <h2 class="section-title">Automation Routines</h2>
+            <p class="section-subtitle">Configure trigger and action automation rules</p>
+          </div>
+        </header>
+        <div class="routines-list">
+          <div class="routine-card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px; margin-bottom:12px;">
+            <h3 style="font-family:serif;">Thermal Overheat Protection</h3>
+            <p>Trigger: Temperature > 45°C → Action: Telegram Alert & Throttle Workload</p>
+            <span class="pill-badge success">Active</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: SSH & TUNNELS -->
+      <section id="tunnels" class="view">
+        <header class="section-header">
+          <div>
+            <h2 class="section-title">SSH & Zero-Trust Tunnels</h2>
+            <p class="section-subtitle">Cloudflare Tunnels and Tailscale VPN Status</p>
+          </div>
+        </header>
+        <div class="tunnel-cards" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+          <div class="card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
+            <h3>Cloudflare Tunnel</h3>
+            <p>Status: <span class="text-success">Connected</span></p>
+            <code>hearth-edge.trycloudflare.com</code>
+          </div>
+          <div class="card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
+            <h3>Tailscale VPN</h3>
+            <p>Status: <span class="text-success">Connected</span></p>
+            <code>100.115.42.89</code>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: ALPINE CONSOLE -->
+      <section id="alpine" class="view">
+        <header class="section-header">
+          <div>
+            <h2 class="section-title">Alpine Linux Proot Console</h2>
+            <p class="section-subtitle">Interactive web terminal connected to proot-alpine</p>
+          </div>
+        </header>
+        <div class="terminal-window" style="background:#1E1E1E; border-radius:12px; padding:16px; color:#E0E0E0; font-family:monospace;">
+          <div id="alpine-term-output">
+            <div>root@hearth-alpine:~# neofetch</div>
+            <div style="color:#00BCD4;">OS: Alpine Linux v3.20 (aarch64)</div>
+            <div style="color:#4CAF50;">Status: Proot Container Active</div>
+          </div>
+          <form id="alpine-term-form" style="display:flex; margin-top:12px;">
+            <span style="color:#4CAF50;">root@hearth-alpine:~#&nbsp;</span>
+            <input type="text" id="alpine-term-input" style="flex:1; background:transparent; border:none; color:#FFFFFF; font-family:monospace;" placeholder="Type apk command...">
+          </form>
+        </div>
+      </section>
+
+      <!-- SECTION 7: VAULT -->
       <section id="vault" class="view">
         <header class="section-header">
           <div>
-            <h2 class="section-title">Encrypted Vault</h2>
-            <p class="section-subtitle">Hardware-backed key store and zero-knowledge credentials</p>
+            <h2 class="section-title">Snapshot Vault & GitHub Deploy</h2>
+            <p class="section-subtitle">Backups and auto-deploy webhook manager</p>
           </div>
-          <button id="lock-vault-btn" class="button button-pill button-primary">Lock Vault</button>
         </header>
-
-        <div class="vault-container">
-          <div class="vault-status-banner">
-            <div class="banner-icon">🔐</div>
-            <div class="banner-text">
-              <strong>Vault Status: Unlocked & Authenticated</strong>
-              <p>Master Key derived via PBKDF2-HMAC-SHA256. Hardware KeyStore active.</p>
-            </div>
-          </div>
-
-          <div class="vault-items-list">
-            <article class="vault-item">
-              <div class="vault-item-left">
-                <span class="item-icon">🔑</span>
-                <div>
-                  <strong class="item-name">Database Master Password</strong>
-                  <span class="item-category">System Credential • Added 3d ago</span>
-                </div>
-              </div>
-              <div class="vault-item-right">
-                <code class="masked-secret">••••••••••••••••</code>
-                <button class="button button-pill button-sm button-outline copy-secret-btn">Copy</button>
-              </div>
-            </article>
-
-            <article class="vault-item">
-              <div class="vault-item-left">
-                <span class="item-icon">🌐</span>
-                <div>
-                  <strong class="item-name">Mesh API Access Token</strong>
-                  <span class="item-category">Bearer Token • Expires in 30d</span>
-                </div>
-              </div>
-              <div class="vault-item-right">
-                <code class="masked-secret">••••••••••••••••</code>
-                <button class="button button-pill button-sm button-outline copy-secret-btn">Copy</button>
-              </div>
-            </article>
-
-            <article class="vault-item">
-              <div class="vault-item-left">
-                <span class="item-icon">⚡</span>
-                <div>
-                  <strong class="item-name">Cluster Encryption Salt</strong>
-                  <span class="item-category">Security Salt • System Immutable</span>
-                </div>
-              </div>
-              <div class="vault-item-right">
-                <code class="masked-secret">••••••••••••••••</code>
-                <button class="button button-pill button-sm button-outline copy-secret-btn">Copy</button>
-              </div>
-            </article>
-          </div>
+        <div class="vault-items-list">
+          <article class="vault-item">
+            <strong>Weekly Auto Vault Snapshot (412 MB)</strong>
+          </article>
         </div>
       </section>
 
-      <!-- SECTION 4: PULSE (LIVE CHARTS) -->
+      <!-- SECTION 8: PULSE -->
       <section id="pulse" class="view">
         <header class="section-header">
           <div>
             <h2 class="section-title">Pulse Diagnostics</h2>
-            <p class="section-subtitle">Real-time system telemetry, bandwidth & CPU load</p>
-          </div>
-          <div class="pulse-legend">
-            <span class="legend-item"><span class="legend-color cpu"></span> CPU Load</span>
-            <span class="legend-item"><span class="legend-color memory"></span> Memory</span>
+            <p class="section-subtitle">Real-time system telemetry</p>
           </div>
         </header>
-
         <div class="pulse-charts-grid">
           <article class="chart-card">
             <h3 class="card-title">Real-Time Processing Load</h3>
-            <div class="chart-wrapper">
-              <canvas id="pulse-chart-canvas" width="600" height="240"></canvas>
-            </div>
+            <canvas id="pulse-chart-canvas" width="600" height="240"></canvas>
           </article>
-
-          <article class="chart-card">
-            <h3 class="card-title">Network I/O Traffic</h3>
-            <div class="chart-wrapper">
-              <canvas id="network-chart-canvas" width="600" height="240"></canvas>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <!-- SECTION 5: TERMINAL -->
-      <section id="terminal" class="view">
-        <header class="section-header">
-          <div>
-            <h2 class="section-title">Hearth Command Shell</h2>
-            <p class="section-subtitle">Secure administrative terminal interface</p>
-          </div>
-          <button id="clear-term-btn" class="button button-pill button-secondary">Clear Terminal</button>
-        </header>
-
-        <div class="terminal-window">
-          <div class="terminal-header">
-            <span class="term-dot red"></span>
-            <span class="term-dot yellow"></span>
-            <span class="term-dot green"></span>
-            <span class="term-title">hearth-shell v1.0.4 — session #8492</span>
-          </div>
-
-          <div id="terminal-output" class="terminal-output">
-            <div class="term-line info">Hearth OS Clean-Room Management Shell initialized.</div>
-            <div class="term-line info">Type <span class="cmd-highlight">help</span> to view available security & management commands.</div>
-          </div>
-
-          <form id="terminal-form" class="terminal-prompt-form">
-            <span class="prompt-symbol">hearth@core:~$</span>
-            <input type="text" id="terminal-input" class="terminal-input" autocomplete="off" spellcheck="false" placeholder="Enter command...">
-            <button type="submit" class="hidden">Submit</button>
-          </form>
         </div>
       </section>
 
     </main>
   </div>
-
-  <!-- Command Palette Accessible Dialog -->
-  <dialog id="command-palette-dialog" class="command-dialog">
-    <div class="dialog-content">
-      <div class="palette-search-wrapper">
-        <svg viewBox="0 0 24 24" class="search-icon"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-        <input type="text" id="palette-input" placeholder="Type a command or navigate..." autocomplete="off">
-        <kbd class="esc-kbd">Esc</kbd>
-      </div>
-
-      <ul id="palette-results" class="palette-results-list">
-        <li class="palette-item active" data-action="nav" data-target="home">
-          <span class="item-icon">🏠</span>
-          <div class="item-text">
-            <strong>Go to Home Overview</strong>
-            <span>View battery, storage, and server uptime gauges</span>
-          </div>
-          <kbd>↵</kbd>
-        </li>
-        <li class="palette-item" data-action="nav" data-target="spaces">
-          <span class="item-icon">🛋️</span>
-          <div class="item-text">
-            <strong>Go to Spaces</strong>
-            <span>Manage rooms, climate, and environment nodes</span>
-          </div>
-          <kbd>↵</kbd>
-        </li>
-        <li class="palette-item" data-action="nav" data-target="vault">
-          <span class="item-icon">🔒</span>
-          <div class="item-text">
-            <strong>Go to Vault</strong>
-            <span>View encrypted credentials and system secrets</span>
-          </div>
-          <kbd>↵</kbd>
-        </li>
-        <li class="palette-item" data-action="nav" data-target="pulse">
-          <span class="item-icon">📈</span>
-          <div class="item-text">
-            <strong>Go to Pulse Diagnostics</strong>
-            <span>Inspect live performance charts & system telemetry</span>
-          </div>
-          <kbd>↵</kbd>
-        </li>
-        <li class="palette-item" data-action="nav" data-target="terminal">
-          <span class="item-icon">💻</span>
-          <div class="item-text">
-            <strong>Open Command Shell</strong>
-            <span>Launch administrative interactive terminal</span>
-          </div>
-          <kbd>↵</kbd>
-        </li>
-        <li class="palette-item" data-action="theme">
-          <span class="item-icon">🌓</span>
-          <div class="item-text">
-            <strong>Toggle Dark / Light Theme</strong>
-            <span>Switch UI theme tokens dynamically</span>
-          </div>
-          <kbd>↵</kbd>
-        </li>
-        <li class="palette-item" data-action="refresh">
-          <span class="item-icon">🔄</span>
-          <div class="item-text">
-            <strong>Refresh Telemetry Stream</strong>
-            <span>Trigger immediate metric fetch from server</span>
-          </div>
-          <kbd>↵</kbd>
-        </li>
-      </ul>
-
-      <footer class="palette-footer">
-        <span>Use <kbd>↑</kbd> <kbd>↓</kbd> to navigate</span>
-        <span><kbd>Esc</kbd> to close</span>
-      </footer>
-    </div>
-  </dialog>
 
   <script src="app.js"></script>
 </body>
