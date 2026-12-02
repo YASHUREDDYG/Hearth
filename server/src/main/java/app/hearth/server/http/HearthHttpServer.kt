@@ -48,7 +48,9 @@ class HearthHttpServer @Inject constructor(
     var isRunning: Boolean = false
         private set
 
-    val port: Int = 8080
+    @Volatile
+    var port: Int = 8080
+        private set
 
     private fun generateSecureToken(): String {
         val random = SecureRandom()
@@ -66,11 +68,17 @@ class HearthHttpServer @Inject constructor(
     fun start(): Boolean {
         if (isRunning) return true
 
-        try {
-            sessionToken = generateSecureToken()
-            sessionPin = generatePin()
+        sessionToken = generateSecureToken()
+        sessionPin = generatePin()
 
-            val server = HttpServer.create(InetSocketAddress("0.0.0.0", port), 0)
+        val boundServer = bindServerPort(listOf(8080, 8081, 8888)) ?: run {
+            isRunning = false
+            return false
+        }
+
+        try {
+            this.port = boundServer.second
+            val server = boundServer.first
             server.executor = Executors.newFixedThreadPool(6)
 
             // API Handlers
@@ -88,9 +96,29 @@ class HearthHttpServer @Inject constructor(
             return true
         } catch (e: Exception) {
             e.printStackTrace()
+            try {
+                boundServer.first.stop(0)
+            } catch (_: Exception) {}
             isRunning = false
             return false
         }
+    }
+
+    private fun bindServerPort(ports: List<Int>): Pair<HttpServer, Int>? {
+        for (p in ports) {
+            try {
+                val server = HttpServer.create(InetSocketAddress("0.0.0.0", p), 0)
+                return Pair(server, p)
+            } catch (e: java.net.BindException) {
+                // Port unavailable/blocked, fallback safely
+                continue
+            } catch (e: java.io.IOException) {
+                continue
+            } catch (e: Exception) {
+                continue
+            }
+        }
+        return null
     }
 
     fun stop() {

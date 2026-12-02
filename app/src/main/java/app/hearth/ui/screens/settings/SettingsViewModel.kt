@@ -30,35 +30,60 @@ class SettingsViewModel @Inject constructor(
     val snapshotConfig: StateFlow<SnapshotConfig> = snapshotManager.snapshotConfig
     val alertHistory: StateFlow<List<AlertEvent>> = healthAlertNotifier.alertHistory
 
-    val isServerRunning: Boolean get() = httpServer.isRunning
-    val sessionPin: String get() = httpServer.sessionPin
-    val sessionToken: String get() = httpServer.sessionToken
+    val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
+    val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }
+    val sessionToken: String get() = try { httpServer.sessionToken } catch (_: Exception) { "" }
 
     fun toggleServer(enable: Boolean) {
-        if (enable) {
-            HearthServerService.startService(context)
-        } else {
-            HearthServerService.stopService(context)
+        try {
+            if (enable) {
+                HearthServerService.startService(context)
+            } else {
+                HearthServerService.stopService(context)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
     fun updateSentryConfig(config: SentryConfig) {
-        batteryThermalManager.updateConfig(config)
+        try {
+            batteryThermalManager.updateConfig(config)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun updateAlertConfig(config: AlertConfig) {
-        healthAlertNotifier.updateConfig(config)
+        try {
+            healthAlertNotifier.updateConfig(config)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun updateSnapshotConfig(config: SnapshotConfig) {
-        snapshotManager.updateConfig(config)
+        try {
+            snapshotManager.updateConfig(config)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun sendTestAlert(): AlertEvent? {
-        return healthAlertNotifier.sendTestAlert()
+        return try {
+            healthAlertNotifier.sendTestAlert()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
 
     fun clearAlertHistory() {
-        healthAlertNotifier.clearHistory()
+        try {
+            healthAlertNotifier.clearHistory()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 }

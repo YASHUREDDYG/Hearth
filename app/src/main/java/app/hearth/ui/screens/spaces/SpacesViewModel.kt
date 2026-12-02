@@ -46,97 +46,127 @@ class SpacesViewModel @Inject constructor(
     init {
         updateServicesList()
         viewModelScope.launch {
-            alpineManager.alpineStatus.collectLatest { updateServicesList() }
+            try {
+                alpineManager.alpineStatus.collectLatest { updateServicesList() }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
         viewModelScope.launch {
-            sshManager.sshStatus.collectLatest { updateServicesList() }
+            try {
+                sshManager.sshStatus.collectLatest { updateServicesList() }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
         viewModelScope.launch {
-            tunnelManager.tunnelStatus.collectLatest { updateServicesList() }
+            try {
+                tunnelManager.tunnelStatus.collectLatest { updateServicesList() }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
         viewModelScope.launch {
-            webDeployManager.hostingStatus.collectLatest { updateServicesList() }
+            try {
+                webDeployManager.hostingStatus.collectLatest { updateServicesList() }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
     private fun updateServicesList() {
-        val alpine = alpineManager.alpineStatus.value
-        val ssh = sshManager.sshStatus.value
-        val tunnel = tunnelManager.tunnelStatus.value
-        val web = webDeployManager.hostingStatus.value
-        val isHttpServerRunning = httpServer.isRunning
+        try {
+            val alpine = alpineManager.alpineStatus.value
+            val ssh = sshManager.sshStatus.value
+            val tunnel = tunnelManager.tunnelStatus.value
+            val web = webDeployManager.hostingStatus.value
+            val isHttpServerRunning = try { httpServer.isRunning } catch (_: Exception) { false }
+            val httpPort = try { httpServer.port } catch (_: Exception) { 8080 }
+            val httpPin = try { httpServer.sessionPin } catch (_: Exception) { "******" }
 
-        val list = listOf(
-            ServiceControlItem(
-                id = "hearth_http",
-                name = "Embedded HTTP Server",
-                subtitle = "Web API & Dashboard Service",
-                icon = Icons.Rounded.Public,
-                isRunning = isHttpServerRunning,
-                portOrUrl = "Port ${httpServer.port} (PIN: ${httpServer.sessionPin})"
-            ),
-            ServiceControlItem(
-                id = "ssh",
-                name = "SSH / SFTP Server",
-                subtitle = "Secure Remote Terminal Access",
-                icon = Icons.Rounded.Terminal,
-                isRunning = ssh.isRunning,
-                portOrUrl = "Port ${ssh.port}"
-            ),
-            ServiceControlItem(
-                id = "cloudflare",
-                name = "Cloudflare Tunnel",
-                subtitle = "Public HTTPS Zero-Trust Domain",
-                icon = Icons.Rounded.Cloud,
-                isRunning = tunnel.cloudflareActive,
-                portOrUrl = tunnel.cloudflareUrl
-            ),
-            ServiceControlItem(
-                id = "tailscale",
-                name = "Tailscale VPN",
-                subtitle = "Mesh VPN Network Connector",
-                icon = Icons.Rounded.VpnKey,
-                isRunning = tunnel.tailscaleConnected,
-                portOrUrl = tunnel.tailscaleIp
-            ),
-            ServiceControlItem(
-                id = "alpine",
-                name = "Alpine Linux Proot",
-                subtitle = "Chrooted Linux Environment",
-                icon = Icons.Rounded.Layers,
-                isRunning = alpine.isRunning,
-                portOrUrl = "${alpine.version} (${alpine.installedPackageCount} pkgs)"
+            val list = listOf(
+                ServiceControlItem(
+                    id = "hearth_http",
+                    name = "Embedded HTTP Server",
+                    subtitle = "Web API & Dashboard Service",
+                    icon = Icons.Rounded.Public,
+                    isRunning = isHttpServerRunning,
+                    portOrUrl = "Port $httpPort (PIN: $httpPin)"
+                ),
+                ServiceControlItem(
+                    id = "ssh",
+                    name = "SSH / SFTP Server",
+                    subtitle = "Secure Remote Terminal Access",
+                    icon = Icons.Rounded.Terminal,
+                    isRunning = ssh.isRunning,
+                    portOrUrl = "Port ${ssh.port}"
+                ),
+                ServiceControlItem(
+                    id = "cloudflare",
+                    name = "Cloudflare Tunnel",
+                    subtitle = "Public HTTPS Zero-Trust Domain",
+                    icon = Icons.Rounded.Cloud,
+                    isRunning = tunnel.cloudflareActive,
+                    portOrUrl = tunnel.cloudflareUrl
+                ),
+                ServiceControlItem(
+                    id = "tailscale",
+                    name = "Tailscale VPN",
+                    subtitle = "Mesh VPN Network Connector",
+                    icon = Icons.Rounded.VpnKey,
+                    isRunning = tunnel.tailscaleConnected,
+                    portOrUrl = tunnel.tailscaleIp
+                ),
+                ServiceControlItem(
+                    id = "alpine",
+                    name = "Alpine Linux Proot",
+                    subtitle = "Chrooted Linux Environment",
+                    icon = Icons.Rounded.Layers,
+                    isRunning = alpine.isRunning,
+                    portOrUrl = "${alpine.version} (${alpine.installedPackageCount} pkgs)"
+                )
             )
-        )
-        _services.value = list
+            _services.value = list
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun toggleService(serviceId: String, enable: Boolean) {
-        when (serviceId) {
-            "hearth_http", "web" -> {
-                if (enable) {
-                    HearthServerService.startService(context)
-                } else {
-                    HearthServerService.stopService(context)
+        try {
+            when (serviceId) {
+                "hearth_http", "web" -> {
+                    if (enable) {
+                        HearthServerService.startService(context)
+                    } else {
+                        HearthServerService.stopService(context)
+                    }
+                }
+                "alpine" -> {
+                    if (enable) alpineManager.startAlpineEnvironment() else alpineManager.stopAlpineEnvironment()
+                }
+                "ssh" -> {
+                    if (enable) sshManager.startServer() else sshManager.stopServer()
+                }
+                "cloudflare" -> {
+                    if (enable) tunnelManager.startCloudflareTunnel() else tunnelManager.stopCloudflareTunnel()
+                }
+                "tailscale" -> {
+                    if (enable) tunnelManager.connectTailscale() else tunnelManager.disconnectTailscale()
                 }
             }
-            "alpine" -> {
-                if (enable) alpineManager.startAlpineEnvironment() else alpineManager.stopAlpineEnvironment()
-            }
-            "ssh" -> {
-                if (enable) sshManager.startServer() else sshManager.stopServer()
-            }
-            "cloudflare" -> {
-                if (enable) tunnelManager.startCloudflareTunnel() else tunnelManager.stopCloudflareTunnel()
-            }
-            "tailscale" -> {
-                if (enable) tunnelManager.connectTailscale() else tunnelManager.disconnectTailscale()
-            }
+            updateServicesList()
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
-        updateServicesList()
     }
 
     fun toggleTemplate(templateId: String) {
-        templateDeploymentRepository.toggleTemplateStatus(templateId)
+        try {
+            templateDeploymentRepository.toggleTemplateStatus(templateId)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 }

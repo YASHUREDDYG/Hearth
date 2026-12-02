@@ -41,21 +41,29 @@ class HearthServerService : Service() {
         const val ACTION_STOP = "app.hearth.server.ACTION_STOP"
 
         fun startService(context: Context) {
-            val intent = Intent(context, HearthServerService::class.java).apply {
-                action = ACTION_START
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                val intent = Intent(context, HearthServerService::class.java).apply {
+                    action = ACTION_START
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
 
         fun stopService(context: Context) {
-            val intent = Intent(context, HearthServerService::class.java).apply {
-                action = ACTION_STOP
+            try {
+                val intent = Intent(context, HearthServerService::class.java).apply {
+                    action = ACTION_STOP
+                }
+                context.startService(intent)
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-            context.startService(intent)
         }
     }
 
@@ -68,8 +76,18 @@ class HearthServerService : Service() {
         val action = intent?.action ?: ACTION_START
 
         if (action == ACTION_STOP) {
-            httpServer.stop()
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            serviceScope.launch(Dispatchers.IO) {
+                try {
+                    httpServer.stop()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+            try {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -79,91 +97,137 @@ class HearthServerService : Service() {
     }
 
     private fun startServerAndForeground() {
-        httpServer.start()
+        // Build and display notification foreground safely
         val notification = createNotification()
+        safeStartForeground(notification)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        // Initialize and start HTTP server strictly on Dispatchers.IO background scope
+        serviceScope.launch(Dispatchers.IO) {
             try {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                )
+                httpServer.start()
             } catch (e: Exception) {
-                startForeground(NOTIFICATION_ID, notification)
+                e.printStackTrace()
             }
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
         }
 
+        // Collect telemetry and update notification safely
         serviceScope.launch {
-            telemetryManager.telemetry.collectLatest { _ ->
-                val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                notificationManager.notify(NOTIFICATION_ID, createNotification())
+            try {
+                telemetryManager.telemetry.collectLatest { _ ->
+                    try {
+                        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        notificationManager?.notify(NOTIFICATION_ID, createNotification())
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
+        }
+    }
+
+    private fun safeStartForeground(notification: Notification) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    )
+                } catch (e: Exception) {
+                    try {
+                        startForeground(NOTIFICATION_ID, notification)
+                    } catch (e2: Exception) {
+                        e2.printStackTrace()
+                    }
+                }
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
     private fun createNotification(): Notification {
-        val telemetry = telemetryManager.getLatestTelemetry()
-        val ipUrl = "http://${telemetry.deviceIp}:${httpServer.port}"
-        val tempStr = "%.1f°C".format(telemetry.temperatureCelsius)
-        val pinStr = httpServer.sessionPin
+        return try {
+            val telemetry = telemetryManager.getLatestTelemetry()
+            val ipUrl = "http://${telemetry.deviceIp}:${httpServer.port}"
+            val tempStr = "%.1f°C".format(telemetry.temperatureCelsius)
+            val pinStr = httpServer.sessionPin
 
-        val contentText = "IP: $ipUrl | Temp: $tempStr | PIN: $pinStr"
+            val contentText = "IP: $ipUrl | Temp: $tempStr | PIN: $pinStr"
 
-        val stopIntent = Intent(this, HearthServerService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this,
-            0,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-        val launchPendingIntent = if (launchIntent != null) {
-            PendingIntent.getActivity(
+            val stopIntent = Intent(this, HearthServerService::class.java).apply {
+                action = ACTION_STOP
+            }
+            val stopPendingIntent = PendingIntent.getService(
                 this,
                 0,
-                launchIntent,
+                stopIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-        } else null
 
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Hearth Server Active")
-            .setContentText(contentText)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Server", stopPendingIntent)
+            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            val launchPendingIntent = if (launchIntent != null) {
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            } else null
 
-        if (launchPendingIntent != null) {
-            builder.setContentIntent(launchPendingIntent)
+            val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle("Hearth Server Active")
+                .setContentText(contentText)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setOngoing(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Server", stopPendingIntent)
+
+            if (launchPendingIntent != null) {
+                builder.setContentIntent(launchPendingIntent)
+            }
+
+            builder.build()
+        } catch (e: Exception) {
+            NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle("Hearth Server Active")
+                .setContentText("Server running")
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setOngoing(true)
+                .build()
         }
-
-        return builder.build()
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Hearth Server Service",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Ongoing foreground service for Hearth HTTP Embedded Server"
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "Hearth Server Service",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Ongoing foreground service for Hearth HTTP Embedded Server"
+                }
+                val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                notificationManager?.createNotificationChannel(channel)
             }
-            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.createNotificationChannel(channel)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
     override fun onDestroy() {
-        httpServer.stop()
+        try {
+            httpServer.stop()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
         serviceScope.cancel()
         super.onDestroy()
     }

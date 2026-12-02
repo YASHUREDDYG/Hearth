@@ -23,21 +23,33 @@ class TerminalViewModel @Inject constructor(
         if (trimmed.isEmpty()) return
 
         if (trimmed == "clear") {
-            terminalManager.clearConsole()
+            try {
+                terminalManager.clearConsole()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
             return
         }
 
         viewModelScope.launch {
-            if (realShellEngine.validateCommand(trimmed)) {
-                realShellEngine.executeCommand(trimmed)
-                terminalManager.executeCommand(trimmed)
-            } else {
-                terminalManager.executeCommand(trimmed)
+            try {
+                if (realShellEngine.validateCommand(trimmed)) {
+                    realShellEngine.executeCommand(trimmed)
+                    terminalManager.executeCommand(trimmed)
+                } else {
+                    terminalManager.executeCommand(trimmed)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
     }
 
     fun clearConsole() {
-        terminalManager.clearConsole()
+        try {
+            terminalManager.clearConsole()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 }

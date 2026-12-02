@@ -39,39 +39,67 @@ class HomeViewModel @Inject constructor(
     val snapshots: StateFlow<List<Snapshot>> = snapshotManager.snapshots
     val snapshotConfig: StateFlow<SnapshotConfig> = snapshotManager.snapshotConfig
 
-    val isServerRunning: Boolean get() = httpServer.isRunning
-    val sessionPin: String get() = httpServer.sessionPin
-    val sessionToken: String get() = httpServer.sessionToken
+    val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
+    val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }
+    val sessionToken: String get() = try { httpServer.sessionToken } catch (_: Exception) { "" }
 
     init {
         viewModelScope.launch {
-            hardwareTelemetryManager.telemetry.collectLatest { sys ->
-                batteryThermalManager.evaluateState(
-                    currentLevel = sys.batteryLevel,
-                    currentTemp = sys.temperatureCelsius,
-                    isCharging = sys.isCharging
-                )
+            try {
+                hardwareTelemetryManager.telemetry.collectLatest { sys ->
+                    try {
+                        batteryThermalManager.evaluateState(
+                            currentLevel = sys.batteryLevel,
+                            currentTemp = sys.temperatureCelsius,
+                            isCharging = sys.isCharging
+                        )
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
     }
 
     fun toggleUserRole() {
-        _userRole.value = if (_userRole.value == UserRole.ADMIN) UserRole.FAMILY else UserRole.ADMIN
+        try {
+            _userRole.value = if (_userRole.value == UserRole.ADMIN) UserRole.FAMILY else UserRole.ADMIN
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun setUserRole(role: UserRole) {
-        _userRole.value = role
+        try {
+            _userRole.value = role
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun toggleTemplate(templateId: String) {
-        templateDeploymentRepository.toggleTemplateStatus(templateId)
+        try {
+            templateDeploymentRepository.toggleTemplateStatus(templateId)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun createSnapshot() {
-        snapshotManager.createSnapshot()
+        try {
+            snapshotManager.createSnapshot()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun updateTelemetry(level: Int, temp: Float, charging: Boolean) {
-        batteryThermalManager.evaluateState(level, temp, charging)
+        try {
+            batteryThermalManager.evaluateState(level, temp, charging)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 }
