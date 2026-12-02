@@ -82,7 +82,7 @@ graph TD
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/your-username/Hearth.git
+   git clone https://github.com/yashwanth4545/Hearth.git
    cd Hearth
    ```
 
