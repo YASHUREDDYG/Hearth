@@ -4,6 +4,8 @@
 
 ### *Give your old phone a new home.*
 
+[![Website](https://img.shields.io/badge/Website-yashwanth4545.github.io%2FHearth-c96442?style=for-the-badge&logo=googlechrome&logoColor=white)](https://yashwanth4545.github.io/Hearth/)
+[![GitHub Release](https://img.shields.io/badge/Release-v1.0.0-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yashwanth4545/Hearth/releases/tag/v1.0.0)
 [![Android CI](https://img.shields.io/badge/Android-100%25%20Compose-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%207--Module-blue?style=for-the-badge)](https://developer.android.com/topic/architecture)

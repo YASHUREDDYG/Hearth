@@ -11,7 +11,7 @@ Please treat all community members with respect, kindness, and professionalism.
 1. **Fork the Repository**: Create your own fork of the Hearth repository on GitHub.
 2. **Clone Locally**:
    ```bash
-   git clone https://github.com/your-username/Hearth.git
+   git clone https://github.com/yashwanth4545/Hearth.git
    cd Hearth
    ```
 3. **Open in Android Studio**: Open the root directory in Android Studio (Ladybug or newer recommended).
