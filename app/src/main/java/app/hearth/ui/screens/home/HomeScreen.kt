@@ -52,6 +52,8 @@ fun HomeScreen(
     val nodeEndpoints by viewModel.nodeEndpoints.collectAsState()
     val serverState by viewModel.serverState.collectAsState()
 
+    var showDiagnosticsDialog by remember { mutableStateOf(false) }
+
     val isServerRunning = serverState.isRunning || viewModel.isServerRunning
     val activeUrl = if (serverState.activeUrl.isNotBlank()) serverState.activeUrl else viewModel.activeUrl
     val sessionPin = if (serverState.activePin.isNotBlank()) serverState.activePin else viewModel.sessionPin
@@ -72,11 +74,14 @@ fun HomeScreen(
         templates = templates,
         snapshots = snapshots,
         isRooted = isRooted,
+        showDiagnosticsDialog = showDiagnosticsDialog,
         onToggleUserRole = viewModel::toggleUserRole,
         onToggleTemplate = viewModel::toggleTemplate,
         onCreateSnapshot = viewModel::createSnapshot,
         onToggleServer = viewModel::toggleServer,
-        onToggleGlobalTunnel = viewModel::toggleGlobalTunnel
+        onToggleGlobalTunnel = viewModel::toggleGlobalTunnel,
+        onOpenDiagnostics = { showDiagnosticsDialog = true },
+        onDismissDiagnostics = { showDiagnosticsDialog = false }
     )
 }
 
@@ -96,11 +101,14 @@ fun HomeScreenContent(
     templates: List<AppTemplate>,
     snapshots: List<Snapshot>,
     isRooted: Boolean = false,
+    showDiagnosticsDialog: Boolean = false,
     onToggleUserRole: () -> Unit,
     onToggleTemplate: (String) -> Unit,
     onCreateSnapshot: () -> Unit,
     onToggleServer: (Boolean) -> Unit = {},
-    onToggleGlobalTunnel: (Boolean) -> Unit = {}
+    onToggleGlobalTunnel: (Boolean) -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
+    onDismissDiagnostics: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -179,7 +187,10 @@ fun HomeScreenContent(
                     globalTunnelUrl = globalTunnelUrl,
                     isConnecting = isConnecting,
                     nodeEndpoints = nodeEndpoints,
-                    onToggleGlobalTunnel = onToggleGlobalTunnel
+                    onToggleGlobalTunnel = onToggleGlobalTunnel,
+                    showDiagnosticsDialog = showDiagnosticsDialog,
+                    onOpenDiagnostics = onOpenDiagnostics,
+                    onDismissDiagnostics = onDismissDiagnostics
                 )
             }
 

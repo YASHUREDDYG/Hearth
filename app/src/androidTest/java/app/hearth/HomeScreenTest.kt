@@ -143,4 +143,38 @@ class HomeScreenTest {
         composeTestRule.onNodeWithText("Create Instant System Snapshot").performClick()
         assertTrue(snapshotCreated)
     }
+
+    @Test
+    fun testNetworkDiagnosticsDialogInteraction() {
+        composeTestRule.setContent {
+            HearthTheme {
+                HomeScreenContent(
+                    userRole = UserRole.ADMIN,
+                    batteryState = BatteryThermalState(),
+                    telemetry = app.hearth.core.telemetry.SystemTelemetry(deviceIp = "192.168.1.100"),
+                    isServerRunning = true,
+                    sessionPin = "123456",
+                    port = 8080,
+                    templates = emptyList(),
+                    snapshots = emptyList(),
+                    onToggleUserRole = {},
+                    onToggleTemplate = {},
+                    onCreateSnapshot = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("🔍 Network Connection Diagnostics").assertIsDisplayed()
+        composeTestRule.onNodeWithText("🔍 Network Connection Diagnostics").performClick()
+
+        composeTestRule.onNodeWithText("Network Connection Diagnostics").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Bound to 0.0.0.0:8080").assertIsDisplayed()
+        composeTestRule.onNodeWithText("http://192.168.1.100:8080").assertIsDisplayed()
+        composeTestRule.onNodeWithText("http://192.168.43.1:8080").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Hotspot Method (Recommended)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Global Tunnel Method").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Router AP Isolation").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Close Diagnostics").performClick()
+    }
 }

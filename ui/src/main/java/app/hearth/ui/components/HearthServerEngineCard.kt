@@ -5,10 +5,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -16,7 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -40,13 +42,18 @@ fun HearthServerEngineCard(
     globalTunnelUrl: String = "",
     isConnecting: Boolean = false,
     nodeEndpoints: List<NodeEndpoint> = emptyList(),
-    onToggleGlobalTunnel: ((Boolean) -> Unit)? = null
+    onToggleGlobalTunnel: ((Boolean) -> Unit)? = null,
+    showDiagnosticsDialog: Boolean = false,
+    onOpenDiagnostics: (() -> Unit)? = null,
+    onDismissDiagnostics: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptics = rememberHearthHaptics()
 
     val sageGreen = Color(0xFF2E7D32)
     val clayRed = Color(0xFFC96442)
+
+    var internalShowDiagnostics by remember { mutableStateOf(false) }
 
     val computedActiveUrl = remember(activeUrl, deviceIp, port) {
         if (activeUrl.isNotBlank()) activeUrl
@@ -109,6 +116,23 @@ fun HearthServerEngineCard(
                 )
             }
             list
+        }
+    }
+
+    val wifiIp = remember(deviceIp, effectiveEndpoints) {
+        val wifiEndpoint = effectiveEndpoints.firstOrNull { it.type == NodeType.WIFI || it.interfaceName.contains("wlan") }
+        when {
+            wifiEndpoint != null && wifiEndpoint.ipAddress.isNotBlank() && wifiEndpoint.ipAddress != "127.0.0.1" -> wifiEndpoint.ipAddress
+            !deviceIp.contains("Disconnected") && deviceIp.isNotBlank() && deviceIp != "127.0.0.1" -> deviceIp
+            else -> "192.168.x.x"
+        }
+    }
+
+    val hotspotIp = remember(effectiveEndpoints) {
+        val hotspotEndpoint = effectiveEndpoints.firstOrNull { it.type == NodeType.HOTSPOT || it.interfaceName.contains("ap") || it.interfaceName.contains("softap") }
+        when {
+            hotspotEndpoint != null && hotspotEndpoint.ipAddress.isNotBlank() -> hotspotEndpoint.ipAddress
+            else -> "192.168.43.1"
         }
     }
 
@@ -403,7 +427,40 @@ fun HearthServerEngineCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Prominent "🔍 Network Connection Diagnostics" Button
+            OutlinedButton(
+                onClick = {
+                    haptics.performClick()
+                    internalShowDiagnostics = true
+                    onOpenDiagnostics?.invoke()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                    contentColor = MaterialTheme.colorScheme.primary
+                )
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "🔍 Network Connection Diagnostics",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.3.sp
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Large, Tactile START SERVER / STOP SERVER Pill Button
             Button(
@@ -445,6 +502,19 @@ fun HearthServerEngineCard(
                     )
                 }
             }
+        }
+
+        if (internalShowDiagnostics || showDiagnosticsDialog) {
+            NetworkDiagnosticsDialog(
+                isServerRunning = isServerRunning,
+                port = port,
+                wifiIp = wifiIp,
+                hotspotIp = hotspotIp,
+                onDismiss = {
+                    internalShowDiagnostics = false
+                    onDismissDiagnostics?.invoke()
+                }
+            )
         }
     }
 }
@@ -535,6 +605,367 @@ fun NodeEndpointRow(
                     modifier = Modifier.size(16.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun NetworkDiagnosticsDialog(
+    isServerRunning: Boolean,
+    port: Int,
+    wifiIp: String,
+    hotspotIp: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val haptics = rememberHearthHaptics()
+    val sageGreen = Color(0xFF2E7D32)
+
+    val formattedWifiUrl = if (wifiIp.startsWith("http://") || wifiIp.startsWith("https://")) wifiIp else "http://$wifiIp:$port"
+    val formattedHotspotUrl = if (hotspotIp.startsWith("http://") || hotspotIp.startsWith("https://")) hotspotIp else "http://$hotspotIp:$port"
+    val socketStatusText = "Bound to 0.0.0.0:$port"
+    val statusBadgeText = if (isServerRunning) "RUNNING" else "STANDBY"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = modifier,
+        confirmButton = {
+            Button(
+                onClick = {
+                    haptics.performClick()
+                    onDismiss()
+                },
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Close Diagnostics",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        },
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FindInPage,
+                        contentDescription = "Diagnostics Icon",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .size(24.dp)
+                    )
+                }
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Network Connection Diagnostics",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isServerRunning) Color(0xFFE8F5E9) else MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = statusBadgeText,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (isServerRunning) sageGreen else MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Cross-Device Wi-Fi & Reachability Helper",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Section 1: Socket & IP Endpoints Box
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "SOCKET & IP ENDPOINTS",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        // 1. Socket Status
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Green Check",
+                                    tint = sageGreen,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Socket Status:",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xFFE8F5E9)
+                            ) {
+                                Text(
+                                    text = socketStatusText,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = sageGreen
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                        // 2. Wi-Fi IP
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Wifi,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "Wi-Fi IP:",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Text(
+                                        text = formattedWifiUrl,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    try {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        val clip = ClipData.newPlainText("Hearth Wi-Fi URL", formattedWifiUrl)
+                                        clipboard?.setPrimaryClip(clip)
+                                        haptics.performClick()
+                                        Toast.makeText(context, "Copied: $formattedWifiUrl", Toast.LENGTH_SHORT).show()
+                                    } catch (_: Exception) {}
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy Wi-Fi URL",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                        // 3. Hotspot IP
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WifiTethering,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "Hotspot IP:",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Text(
+                                        text = formattedHotspotUrl,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    try {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        val clip = ClipData.newPlainText("Hearth Hotspot URL", formattedHotspotUrl)
+                                        clipboard?.setPrimaryClip(clip)
+                                        haptics.performClick()
+                                        Toast.makeText(context, "Copied: $formattedHotspotUrl", Toast.LENGTH_SHORT).show()
+                                    } catch (_: Exception) {}
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy Hotspot URL",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Section 2: Troubleshooting Steps Box
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "TROUBLESHOOTING STEPS",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        // Step 1: Hotspot Method (Recommended)
+                        TroubleshootingStepItem(
+                            stepNumber = 1,
+                            title = "Hotspot Method (Recommended)",
+                            description = "Turn on Mobile Hotspot on this phone, connect your laptop to the Hotspot, and open http://192.168.43.1:$port."
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        // Step 2: Global Tunnel Method
+                        TroubleshootingStepItem(
+                            stepNumber = 2,
+                            title = "Global Tunnel Method",
+                            description = "Toggle \"Global HTTPS Web Tunnel\" ON to get a public https://... link that works on any Wi-Fi or cellular network."
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        // Step 3: Router AP Isolation
+                        TroubleshootingStepItem(
+                            stepNumber = 3,
+                            title = "Router AP Isolation",
+                            description = "If using home Wi-Fi and \"Site Can't Be Reached\" appears, turn off \"AP/Client Isolation\" in your router settings."
+                        )
+                    }
+                }
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        tonalElevation = 6.dp
+    )
+}
+
+@Composable
+fun TroubleshootingStepItem(
+    stepNumber: Int,
+    title: String,
+    description: String
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = Modifier.size(24.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = "$stepNumber",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                color = MaterialTheme.colorScheme.secondary
+            )
         }
     }
 }

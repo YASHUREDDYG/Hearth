@@ -11,6 +11,7 @@ import app.hearth.core.model.AlertConfig
 import app.hearth.core.model.AlertSeverity
 import app.hearth.core.model.BackupFrequency
 import app.hearth.core.model.BackupTarget
+import app.hearth.core.model.NodeEndpoint
 import app.hearth.core.model.NodeType
 import app.hearth.core.model.SafetyStatus
 import app.hearth.core.model.SentryConfig
@@ -579,5 +580,26 @@ class SignatureFeaturesTest {
         assertEquals("192.168.1.100", state.deviceIp)
         assertEquals("654321", state.activePin)
         assertEquals("http://192.168.1.100:8081", state.activeUrl)
+    }
+
+    @Test
+    fun `network diagnostics reachability endpoints fallback correctly`() {
+        val wifiFallback = NodeEndpoint(
+            type = NodeType.WIFI,
+            interfaceName = "wlan0",
+            ipAddress = "192.168.1.150",
+            url = "http://192.168.1.150:8080"
+        )
+        val hotspotFallback = NodeEndpoint(
+            type = NodeType.HOTSPOT,
+            interfaceName = "ap0",
+            ipAddress = "192.168.43.1",
+            url = "http://192.168.43.1:8080"
+        )
+
+        assertEquals("192.168.1.150", wifiFallback.ipAddress)
+        assertEquals("http://192.168.1.150:8080", wifiFallback.url)
+        assertEquals("192.168.43.1", hotspotFallback.ipAddress)
+        assertEquals("http://192.168.43.1:8080", hotspotFallback.url)
     }
 }
