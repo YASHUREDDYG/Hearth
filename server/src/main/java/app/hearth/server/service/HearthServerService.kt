@@ -18,6 +18,7 @@ import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.HearthMdnsDiscovery
 import app.hearth.server.manager.MultiNodeNetworkManager
 import app.hearth.server.manager.TunnelManager
+import app.hearth.server.state.HearthServerState
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,15 +95,7 @@ class HearthServerService : Service() {
 
         if (action == ACTION_STOP) {
             serviceScope.launch(Dispatchers.IO) {
-                try {
-                    mdnsDiscovery.unregisterService()
-                    multiNodeNetworkManager.updateMdnsState(false)
-                    multiNodeNetworkManager.stopMonitoring()
-                    tunnelManager.stopGlobalTunnel()
-                    httpServer.stop()
-                } catch (e: Throwable) {
-                    e.printStackTrace()
-                }
+                stopServerStateAndBroadcast()
             }
             releaseLocks()
             try {
@@ -183,19 +176,46 @@ class HearthServerService : Service() {
         val notification = createNotification()
         safeStartForeground(notification)
 
-        // Register mDNS ZeroConf Service & MultiNode Monitoring
-        try {
-            mdnsDiscovery.registerService(httpServer.port)
-            multiNodeNetworkManager.updateMdnsState(true)
-            multiNodeNetworkManager.startMonitoring(httpServer.port)
-        } catch (e: Throwable) {
-            e.printStackTrace()
-        }
-
         // Initialize and start HTTP server strictly on Dispatchers.IO background scope
         serviceScope.launch(Dispatchers.IO) {
-            try {
+            val success = try {
                 httpServer.start()
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                false
+            }
+
+            val boundPort = httpServer.port
+            val ip = try { telemetryManager.getLatestTelemetry().deviceIp } catch (_: Throwable) { "127.0.0.1" }
+            val pin = httpServer.sessionPin
+            val activeUrl = if (success && !ip.contains("Disconnected") && ip.isNotBlank()) "http://$ip:$boundPort" else if (success) "http://127.0.0.1:$boundPort" else ""
+
+            HearthServerState.updateState(
+                isRunning = success,
+                port = boundPort,
+                deviceIp = ip,
+                activePin = pin,
+                activeUrl = activeUrl
+            )
+
+            try {
+                val broadcastIntent = Intent(HearthServerState.ACTION_STATE_CHANGED).apply {
+                    putExtra("isRunning", success)
+                    putExtra("activeUrl", activeUrl)
+                    putExtra("activePin", pin)
+                    putExtra("port", boundPort)
+                    putExtra("deviceIp", ip)
+                }
+                sendBroadcast(broadcastIntent)
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
+
+            // Register mDNS ZeroConf Service & MultiNode Monitoring with actual bound port
+            try {
+                mdnsDiscovery.registerService(boundPort)
+                multiNodeNetworkManager.updateMdnsState(true)
+                multiNodeNetworkManager.startMonitoring(boundPort)
             } catch (e: Throwable) {
                 e.printStackTrace()
             }
@@ -337,7 +357,7 @@ class HearthServerService : Service() {
         }
     }
 
-    override fun onDestroy() {
+    private fun stopServerStateAndBroadcast() {
         try {
             mdnsDiscovery.unregisterService()
             multiNodeNetworkManager.updateMdnsState(false)
@@ -347,6 +367,32 @@ class HearthServerService : Service() {
         } catch (e: Throwable) {
             e.printStackTrace()
         }
+
+        val ip = try { telemetryManager.getLatestTelemetry().deviceIp } catch (_: Throwable) { "127.0.0.1" }
+        HearthServerState.updateState(
+            isRunning = false,
+            port = httpServer.port,
+            deviceIp = ip,
+            activePin = httpServer.sessionPin,
+            activeUrl = ""
+        )
+
+        try {
+            val broadcastIntent = Intent(HearthServerState.ACTION_STATE_CHANGED).apply {
+                putExtra("isRunning", false)
+                putExtra("activeUrl", "")
+                putExtra("activePin", httpServer.sessionPin)
+                putExtra("port", httpServer.port)
+                putExtra("deviceIp", ip)
+            }
+            sendBroadcast(broadcastIntent)
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+    }
+
+    override fun onDestroy() {
+        stopServerStateAndBroadcast()
         releaseLocks()
         serviceScope.cancel()
         super.onDestroy()

@@ -35,6 +35,7 @@ fun HearthServerEngineCard(
     sessionPin: String,
     onToggleServer: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    activeUrl: String = "",
     isGlobalTunnelActive: Boolean = false,
     globalTunnelUrl: String = "",
     isConnecting: Boolean = false,
@@ -46,6 +47,12 @@ fun HearthServerEngineCard(
 
     val sageGreen = Color(0xFF2E7D32)
     val clayRed = Color(0xFFC96442)
+
+    val computedActiveUrl = remember(activeUrl, deviceIp, port) {
+        if (activeUrl.isNotBlank()) activeUrl
+        else if (!deviceIp.contains("Disconnected") && deviceIp.isNotBlank()) "http://$deviceIp:$port"
+        else "http://127.0.0.1:$port"
+    }
 
     // Build fallback list if nodeEndpoints is empty
     val effectiveEndpoints = remember(nodeEndpoints, deviceIp, port, isGlobalTunnelActive, globalTunnelUrl) {
@@ -201,6 +208,63 @@ fun HearthServerEngineCard(
                 }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Active Server URL Banner with 1-tap Copy URL Button
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "ACTIVE SERVER URL",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = computedActiveUrl,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            try {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                val clip = ClipData.newPlainText("Hearth Server URL", computedActiveUrl)
+                                clipboard?.setPrimaryClip(clip)
+                                haptics.performClick()
+                                Toast.makeText(context, "Copied: $computedActiveUrl", Toast.LENGTH_SHORT).show()
+                            } catch (_: Exception) {}
+                        },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = "Copy Server URL",
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Copy URL",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+            }
+
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 14.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
@@ -345,7 +409,14 @@ fun HearthServerEngineCard(
             Button(
                 onClick = {
                     haptics.performClick()
-                    onToggleServer(!isServerRunning)
+                    val newState = !isServerRunning
+                    onToggleServer(newState)
+                    if (newState) {
+                        val toastUrl = if (computedActiveUrl.isNotBlank()) computedActiveUrl else "http://$deviceIp:$port"
+                        Toast.makeText(context, "Hearth Server Started on $toastUrl", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(context, "Hearth Server Stopped", Toast.LENGTH_SHORT).show()
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()

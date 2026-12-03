@@ -94,7 +94,7 @@ class HearthHttpServer @Inject constructor(
             }
         }
 
-        val portsToTry = if (isRooted) listOf(80, 8080, 8081, 8888) else listOf(8080, 8081, 8888)
+        val portsToTry = if (isRooted) listOf(80, 8080, 8081, 8888, 9090) else listOf(8080, 8081, 8888, 9090)
         val bound = bindServerSocket(portsToTry)
         if (bound == null) {
             isRunning = false
@@ -560,37 +560,61 @@ class HearthHttpServer @Inject constructor(
             return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
         }
 
-        val path = request.path.removePrefix("/dashboard").removePrefix("/")
-        val assetPath = when {
-            path.isEmpty() || path == "index.html" -> "dashboard/index.html"
-            path == "styles.css" -> "dashboard/styles.css"
-            path == "app.js" -> "dashboard/app.js"
-            else -> "dashboard/$path"
-        }
+        val requestedPath = request.path.removePrefix("/")
 
-        val mimeType = when {
-            assetPath.endsWith(".html") -> "text/html; charset=utf-8"
-            assetPath.endsWith(".css") -> "text/css; charset=utf-8"
-            assetPath.endsWith(".js") -> "application/javascript; charset=utf-8"
-            assetPath.endsWith(".json") -> "application/json"
-            assetPath.endsWith(".png") -> "image/png"
-            assetPath.endsWith(".jpg") || assetPath.endsWith(".jpeg") -> "image/jpeg"
-            assetPath.endsWith(".svg") -> "image/svg+xml"
-            else -> "text/plain"
-        }
-
-        return try {
-            val bytes = context.assets.open(assetPath).use { it.readBytes() }
-            HttpResponse(200, "OK", mimeType, bytes)
-        } catch (_: Exception) {
-            val fallbackHtml = "dashboard/index.html"
-            try {
-                val bytes = context.assets.open(fallbackHtml).use { it.readBytes() }
-                HttpResponse(200, "OK", "text/html; charset=utf-8", bytes)
-            } catch (_: Exception) {
-                val msg = "404 Not Found"
-                HttpResponse(404, "Not Found", "text/plain", msg.toByteArray(Charsets.UTF_8))
+        val candidates = when {
+            requestedPath.isEmpty() || requestedPath == "index.html" -> {
+                listOf("dashboard/index.html", "index.html")
             }
+            requestedPath.startsWith("dashboard/") -> {
+                listOf(
+                    requestedPath,
+                    requestedPath.removePrefix("dashboard/"),
+                    "dashboard/index.html",
+                    "index.html"
+                )
+            }
+            else -> {
+                listOf(
+                    "dashboard/$requestedPath",
+                    requestedPath,
+                    "dashboard/index.html",
+                    "index.html"
+                )
+            }
+        }
+
+        var bytes: ByteArray? = null
+        var loadedPath: String? = null
+
+        for (candidate in candidates) {
+            try {
+                bytes = context.assets.open(candidate).use { it.readBytes() }
+                loadedPath = candidate
+                break
+            } catch (_: java.io.FileNotFoundException) {
+                // Try fallback candidate
+            } catch (_: Exception) {
+                // Try fallback candidate
+            }
+        }
+
+        return if (bytes != null && loadedPath != null) {
+            val mimeType = when {
+                loadedPath.endsWith(".html") -> "text/html; charset=utf-8"
+                loadedPath.endsWith(".css") -> "text/css; charset=utf-8"
+                loadedPath.endsWith(".js") -> "application/javascript; charset=utf-8"
+                loadedPath.endsWith(".json") -> "application/json"
+                loadedPath.endsWith(".png") -> "image/png"
+                loadedPath.endsWith(".jpg") || loadedPath.endsWith(".jpeg") -> "image/jpeg"
+                loadedPath.endsWith(".svg") -> "image/svg+xml"
+                loadedPath.endsWith(".ico") -> "image/x-icon"
+                else -> "text/plain"
+            }
+            HttpResponse(200, "OK", mimeType, bytes)
+        } else {
+            val msg = "404 Not Found"
+            HttpResponse(404, "Not Found", "text/plain", msg.toByteArray(Charsets.UTF_8))
         }
     }
 

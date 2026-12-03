@@ -50,14 +50,21 @@ fun HomeScreen(
     val isRooted by viewModel.isRooted.collectAsState()
     val tunnelStatus by viewModel.tunnelStatus.collectAsState()
     val nodeEndpoints by viewModel.nodeEndpoints.collectAsState()
+    val serverState by viewModel.serverState.collectAsState()
+
+    val isServerRunning = serverState.isRunning || viewModel.isServerRunning
+    val activeUrl = if (serverState.activeUrl.isNotBlank()) serverState.activeUrl else viewModel.activeUrl
+    val sessionPin = if (serverState.activePin.isNotBlank()) serverState.activePin else viewModel.sessionPin
+    val port = if (serverState.port != 0) serverState.port else viewModel.port
 
     HomeScreenContent(
         userRole = userRole,
         batteryState = batteryState,
         telemetry = telemetry,
-        isServerRunning = viewModel.isServerRunning,
-        sessionPin = viewModel.sessionPin,
-        port = viewModel.port,
+        isServerRunning = isServerRunning,
+        activeUrl = activeUrl,
+        sessionPin = sessionPin,
+        port = port,
         isGlobalTunnelActive = tunnelStatus.globalTunnelActive || tunnelStatus.cloudflareActive || tunnelStatus.isActive,
         globalTunnelUrl = if (tunnelStatus.publicUrl.isNotBlank()) tunnelStatus.publicUrl else if (tunnelStatus.globalTunnelUrl.isNotBlank()) tunnelStatus.globalTunnelUrl else tunnelStatus.cloudflareUrl,
         isConnecting = tunnelStatus.isConnecting,
@@ -81,6 +88,7 @@ fun HomeScreenContent(
     isServerRunning: Boolean,
     sessionPin: String,
     port: Int = 8080,
+    activeUrl: String = "",
     isGlobalTunnelActive: Boolean = false,
     globalTunnelUrl: String = "",
     isConnecting: Boolean = false,
@@ -165,6 +173,7 @@ fun HomeScreenContent(
                     deviceIp = telemetry.deviceIp,
                     port = port,
                     sessionPin = sessionPin,
+                    activeUrl = activeUrl,
                     onToggleServer = onToggleServer,
                     isGlobalTunnelActive = isGlobalTunnelActive,
                     globalTunnelUrl = globalTunnelUrl,

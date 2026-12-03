@@ -562,4 +562,22 @@ class SignatureFeaturesTest {
         assertNotNull(endpoints)
         assertTrue(endpoints.isNotEmpty())
     }
+
+    @Test
+    fun `hearth server state updates and broadcasts state info correctly`() {
+        app.hearth.server.state.HearthServerState.updateState(
+            isRunning = true,
+            port = 8081,
+            deviceIp = "192.168.1.100",
+            activePin = "654321",
+            activeUrl = "http://192.168.1.100:8081"
+        )
+
+        val state = app.hearth.server.state.HearthServerState.serverState.value
+        assertTrue(state.isRunning)
+        assertEquals(8081, state.port)
+        assertEquals("192.168.1.100", state.deviceIp)
+        assertEquals("654321", state.activePin)
+        assertEquals("http://192.168.1.100:8081", state.activeUrl)
+    }
 }

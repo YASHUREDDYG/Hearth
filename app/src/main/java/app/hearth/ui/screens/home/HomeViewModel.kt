@@ -20,6 +20,8 @@ import app.hearth.server.manager.SnapshotManager
 import app.hearth.server.manager.TunnelManager
 import app.hearth.server.repository.TemplateDeploymentRepository
 import app.hearth.server.service.HearthServerService
+import app.hearth.server.state.HearthServerState
+import app.hearth.server.state.ServerStateInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,11 +55,13 @@ class HomeViewModel @Inject constructor(
     val isRooted: StateFlow<Boolean> = rootShellManager.isRooted
     val tunnelStatus: StateFlow<TunnelStatus> = tunnelManager.tunnelStatus
     val nodeEndpoints: StateFlow<List<NodeEndpoint>> = multiNodeNetworkManager.nodeEndpoints
+    val serverState: StateFlow<ServerStateInfo> = HearthServerState.serverState
 
-    val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
-    val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }
+    val isServerRunning: Boolean get() = serverState.value.isRunning || (try { httpServer.isRunning } catch (_: Exception) { false })
+    val activeUrl: String get() = if (serverState.value.activeUrl.isNotBlank()) serverState.value.activeUrl else if (isServerRunning && !telemetry.value.deviceIp.contains("Disconnected")) "http://${telemetry.value.deviceIp}:$port" else if (isServerRunning) "http://127.0.0.1:$port" else ""
+    val sessionPin: String get() = if (serverState.value.activePin.isNotBlank()) serverState.value.activePin else (try { httpServer.sessionPin } catch (_: Exception) { "******" })
     val sessionToken: String get() = try { httpServer.sessionToken } catch (_: Exception) { "" }
-    val port: Int get() = try { httpServer.port } catch (_: Exception) { 8080 }
+    val port: Int get() = if (serverState.value.port != 0) serverState.value.port else (try { httpServer.port } catch (_: Exception) { 8080 })
 
     init {
         try {
