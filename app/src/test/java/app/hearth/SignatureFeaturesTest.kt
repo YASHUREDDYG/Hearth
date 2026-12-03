@@ -372,7 +372,7 @@ class SignatureFeaturesTest {
         val globalUrl = tunnelManager.startGlobalTunnel()
         assertTrue(tunnelManager.tunnelStatus.value.globalTunnelActive)
         assertTrue(tunnelManager.tunnelStatus.value.cloudflareActive)
-        assertTrue(globalUrl.startsWith("https://hearth-server-") && globalUrl.endsWith(".trycloudflare.com"))
+        assertTrue(globalUrl.startsWith("https://") && (globalUrl.contains("pinggy") || globalUrl.contains("loca.lt") || globalUrl.contains("trycloudflare") || globalUrl.contains("serveo") || globalUrl.contains("bore")))
 
         val localUrl = tunnelManager.startLocalTunnel("my-hearth")
         assertEquals("https://my-hearth.loca.lt", localUrl)

@@ -41,6 +41,7 @@ class SpacesViewModel @Inject constructor(
 ) : ViewModel() {
 
     val templates: StateFlow<List<AppTemplate>> = templateDeploymentRepository.templates
+    val tunnelStatus = tunnelManager.tunnelStatus
 
     private val _services = MutableStateFlow<List<ServiceControlItem>>(emptyList())
     val services: StateFlow<List<ServiceControlItem>> = _services.asStateFlow()
@@ -179,6 +180,21 @@ class SpacesViewModel @Inject constructor(
             updateServicesList()
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    fun toggleGlobalTunnel(enable: Boolean) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                if (enable) {
+                    tunnelManager.startGlobalTunnel()
+                } else {
+                    tunnelManager.stopGlobalTunnel()
+                }
+                updateServicesList()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 

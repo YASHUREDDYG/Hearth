@@ -24,6 +24,7 @@ import app.hearth.server.state.HearthServerState
 import app.hearth.server.state.ServerStateInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,16 +102,18 @@ class HomeViewModel @Inject constructor(
     }
 
     fun toggleGlobalTunnel(enable: Boolean) {
-        try {
-            if (enable) {
-                val url = tunnelManager.startGlobalTunnel()
-                multiNodeNetworkManager.updateGlobalRelayState(true, url)
-            } else {
-                tunnelManager.stopGlobalTunnel()
-                multiNodeNetworkManager.updateGlobalRelayState(false, "")
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (enable) {
+                    val url = tunnelManager.startGlobalTunnel()
+                    multiNodeNetworkManager.updateGlobalRelayState(true, url)
+                } else {
+                    tunnelManager.stopGlobalTunnel()
+                    multiNodeNetworkManager.updateGlobalRelayState(false, "")
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 

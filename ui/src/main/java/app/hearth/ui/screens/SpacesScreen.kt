@@ -51,7 +51,11 @@ fun SpacesScreen(
     deviceIp: String = "192.168.1.100",
     port: Int = 8080,
     sessionPin: String = "849201",
+    isGlobalTunnelActive: Boolean = false,
+    globalTunnelUrl: String = "",
+    isConnecting: Boolean = false,
     onToggleServer: (Boolean) -> Unit = {},
+    onToggleGlobalTunnel: (Boolean) -> Unit = {},
     onToggleService: (String, Boolean) -> Unit = { _, _ -> },
     onToggleTemplate: (String) -> Unit = {}
 ) {
@@ -98,6 +102,10 @@ fun SpacesScreen(
                     port = port,
                     sessionPin = sessionPin,
                     onToggleServer = onToggleServer,
+                    isGlobalTunnelActive = isGlobalTunnelActive,
+                    globalTunnelUrl = globalTunnelUrl,
+                    isConnecting = isConnecting,
+                    onToggleGlobalTunnel = onToggleGlobalTunnel,
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }

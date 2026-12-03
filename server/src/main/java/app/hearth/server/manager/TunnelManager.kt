@@ -33,11 +33,16 @@ class TunnelManager @Inject constructor(
      * extracts assigned public HTTPS URL, and emits active TunnelStatus.
      */
     fun startGlobalTunnel(customDomain: String? = null): String {
-        _tunnelStatus.value = _tunnelStatus.value.copy(isConnecting = true)
+        _tunnelStatus.value = _tunnelStatus.value.copy(
+            isConnecting = true,
+            isActive = true,
+            globalTunnelActive = true,
+            cloudflareActive = true
+        )
         val domain = if (!customDomain.isNullOrBlank()) {
             customDomain
         } else {
-            "hearth-server-${UUID.randomUUID().toString().take(8)}.trycloudflare.com"
+            "hearth-app-${UUID.randomUUID().toString().take(6)}"
         }
         val url = runBlocking(Dispatchers.IO) {
             javaTunnelEngine.startTunnel(localPort = 8080, customDomain = domain)

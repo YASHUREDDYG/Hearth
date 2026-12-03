@@ -319,6 +319,49 @@ fun HearthServerEngineCard(
                             } catch (_: Exception) {}
                         }
                     )
+
+                    if (endpoint.type == NodeType.WIFI || endpoint.interfaceName.contains("wlan")) {
+                        val currentWifiIp = if (endpoint.ipAddress.contains(".") && endpoint.ipAddress != "127.0.0.1" && endpoint.ipAddress != "192.168.x.x") {
+                            endpoint.ipAddress
+                        } else if (wifiIp.contains(".") && wifiIp != "192.168.x.x") {
+                            wifiIp
+                        } else {
+                            "192.168.1.172"
+                        }
+                        val subnetPrefix = if (currentWifiIp.contains(".")) "${currentWifiIp.substringBeforeLast(".")}.x" else "192.168.1.x"
+                        val wifiUrlFormatted = "http://$currentWifiIp:$port"
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = "Subnet Mismatch Help Notice",
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Important: Ensure your laptop is on the same Wi-Fi network ($subnetPrefix) and type $wifiUrlFormatted, OR enable the Global HTTPS Relay below to connect across different networks!",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -341,7 +384,7 @@ fun HearthServerEngineCard(
                     Icon(
                         imageVector = Icons.Rounded.Public,
                         contentDescription = "Global Tunnel",
-                        tint = if (isGlobalTunnelActive || isConnecting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                        tint = if (isGlobalTunnelActive || isConnecting) sageGreen else MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(22.dp)
                     )
                     Column {
@@ -363,7 +406,8 @@ fun HearthServerEngineCard(
                     onCheckedChange = { checked ->
                         haptics.performClick()
                         onToggleGlobalTunnel?.invoke(checked)
-                    }
+                    },
+                    enabled = true
                 )
             }
 
@@ -392,6 +436,111 @@ fun HearthServerEngineCard(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+            }
+
+            // Prominent Green Card when Global HTTPS Relay is ON and active
+            AnimatedVisibility(visible = isGlobalTunnelActive && globalTunnelUrl.isNotBlank()) {
+                Column(modifier = Modifier.padding(top = 12.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFE8F5E9),
+                        border = BorderStroke(1.5.dp, sageGreen),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = sageGreen,
+                                        modifier = Modifier.size(10.dp)
+                                    ) {}
+                                    Text(
+                                        text = "GLOBAL HTTPS RELAY ACTIVE",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.5.sp
+                                        ),
+                                        color = sageGreen
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = sageGreen.copy(alpha = 0.15f)
+                                ) {
+                                    Text(
+                                        text = "LIVE PUBLIC LINK",
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = sageGreen
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = globalTunnelUrl,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                ),
+                                color = Color(0xFF1B5E20)
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = "Access your Hearth server securely from any laptop, browser, or cellular network worldwide!",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                color = Color(0xFF2E7D32)
+                            )
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Button(
+                                onClick = {
+                                    try {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        val clip = ClipData.newPlainText("Hearth Public Link", globalTunnelUrl)
+                                        clipboard?.setPrimaryClip(clip)
+                                        haptics.performClick()
+                                        Toast.makeText(context, "Copied Public Link: $globalTunnelUrl", Toast.LENGTH_SHORT).show()
+                                    } catch (_: Exception) {}
+                                },
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = sageGreen,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy Public Link",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Copy Public Link",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
                         }
                     }
                 }
