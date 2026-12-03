@@ -11,6 +11,7 @@ import app.hearth.core.model.AlertConfig
 import app.hearth.core.model.AlertSeverity
 import app.hearth.core.model.BackupFrequency
 import app.hearth.core.model.BackupTarget
+import app.hearth.core.model.NodeType
 import app.hearth.core.model.SafetyStatus
 import app.hearth.core.model.SentryConfig
 import app.hearth.core.model.SnapshotConfig
@@ -20,6 +21,8 @@ import app.hearth.core.root.RootShellManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
+import app.hearth.server.manager.HearthMdnsDiscovery
+import app.hearth.server.manager.MultiNodeNetworkManager
 import app.hearth.server.manager.ProotAlpineManager
 import app.hearth.server.manager.RoutineEngine
 import app.hearth.server.manager.SnapshotManager
@@ -81,6 +84,8 @@ class SignatureFeaturesTest {
     private lateinit var realShellEngine: RealShellEngine
     private lateinit var databaseManager: app.hearth.server.db.HearthDatabaseManager
     private lateinit var httpServer: HearthHttpServer
+    private lateinit var multiNodeNetworkManager: MultiNodeNetworkManager
+    private lateinit var mdnsDiscovery: HearthMdnsDiscovery
 
     @Before
     fun setUp() {
@@ -100,6 +105,9 @@ class SignatureFeaturesTest {
         routineEngine = RoutineEngine(healthAlertNotifier, snapshotManager, prootAlpineManager)
         onDeviceAiEngine = OnDeviceAiEngine()
         clusterMeshManager = ClusterMeshManager()
+
+        multiNodeNetworkManager = MultiNodeNetworkManager(context)
+        mdnsDiscovery = HearthMdnsDiscovery(context)
 
         hardwareTelemetryManager = HardwareTelemetryManager(context)
         realShellEngine = RealShellEngine(rootShellManager)
@@ -259,7 +267,17 @@ class SignatureFeaturesTest {
     // 4. FAMILY-FRIENDLY HOME VIEW TESTS
     @Test
     fun `home viewmodel toggles between admin and family roles`() {
-        val viewModel = HomeViewModel(context, batteryThermalManager, templateRepository, snapshotManager, hardwareTelemetryManager, httpServer, rootShellManager, tunnelManager)
+        val viewModel = HomeViewModel(
+            context,
+            batteryThermalManager,
+            templateRepository,
+            snapshotManager,
+            hardwareTelemetryManager,
+            httpServer,
+            rootShellManager,
+            tunnelManager,
+            multiNodeNetworkManager
+        )
 
         assertEquals(UserRole.ADMIN, viewModel.userRole.value)
 
@@ -498,5 +516,50 @@ class SignatureFeaturesTest {
         assertEquals(6, pin.length)
         assertNotNull(token)
         assertTrue(token.isNotEmpty())
+    }
+
+    // 18. MULTI-NODE ADAPTER MANAGER & MDNS ZERO-CONF TESTS
+    @Test
+    fun `multi-node network manager detects interfaces and updates node endpoints`() {
+        val endpoints = multiNodeNetworkManager.scanActiveInterfaces()
+        assertNotNull(endpoints)
+        assertTrue(endpoints.isNotEmpty())
+
+        multiNodeNetworkManager.updateMdnsState(true)
+        val withMdns = multiNodeNetworkManager.scanActiveInterfaces()
+        assertTrue(withMdns.any { it.type == NodeType.MDNS || it.interfaceName == "mdns" })
+
+        multiNodeNetworkManager.updateGlobalRelayState(true, "https://hearth-test.pinggy.link")
+        val withRelay = multiNodeNetworkManager.scanActiveInterfaces()
+        assertTrue(withRelay.any { it.type == NodeType.GLOBAL_RELAY || it.url == "https://hearth-test.pinggy.link" })
+    }
+
+    @Test
+    fun `mdns discovery registers and unregisters zero-conf service`() {
+        assertEquals("hearth-server", mdnsDiscovery.serviceName)
+        assertEquals("_hearth._tcp", mdnsDiscovery.serviceType)
+
+        mdnsDiscovery.registerService(8080)
+        mdnsDiscovery.unregisterService()
+        assertFalse(mdnsDiscovery.isRegistered)
+    }
+
+    @Test
+    fun `home viewmodel exposes active multi-node endpoints`() {
+        val viewModel = HomeViewModel(
+            context,
+            batteryThermalManager,
+            templateRepository,
+            snapshotManager,
+            hardwareTelemetryManager,
+            httpServer,
+            rootShellManager,
+            tunnelManager,
+            multiNodeNetworkManager
+        )
+
+        val endpoints = viewModel.nodeEndpoints.value
+        assertNotNull(endpoints)
+        assertTrue(endpoints.isNotEmpty())
     }
 }

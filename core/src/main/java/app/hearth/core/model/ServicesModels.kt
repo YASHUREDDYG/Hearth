@@ -43,6 +43,26 @@ data class SshKeyPair(
     val privateKeyFingerprint: String = "SHA256:Key9928174"
 )
 
+// --- Multi-Node Network Models ---
+enum class NodeType {
+    WIFI,
+    MDNS,
+    HOTSPOT,
+    CELLULAR,
+    TETHERING,
+    GLOBAL_RELAY
+}
+
+data class NodeEndpoint(
+    val id: String = UUID.randomUUID().toString().take(8),
+    val type: NodeType,
+    val interfaceName: String,
+    val ipAddress: String,
+    val url: String,
+    val status: String = "ACTIVE",
+    val isPrimary: Boolean = false
+)
+
 // --- Tunnels & VPN Models ---
 data class TunnelStatus(
     val isActive: Boolean = false,

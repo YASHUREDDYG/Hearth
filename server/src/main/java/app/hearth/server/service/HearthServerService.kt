@@ -15,6 +15,9 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.http.HearthHttpServer
+import app.hearth.server.manager.HearthMdnsDiscovery
+import app.hearth.server.manager.MultiNodeNetworkManager
+import app.hearth.server.manager.TunnelManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,15 @@ class HearthServerService : Service() {
 
     @Inject
     lateinit var telemetryManager: HardwareTelemetryManager
+
+    @Inject
+    lateinit var multiNodeNetworkManager: MultiNodeNetworkManager
+
+    @Inject
+    lateinit var mdnsDiscovery: HearthMdnsDiscovery
+
+    @Inject
+    lateinit var tunnelManager: TunnelManager
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -83,6 +95,10 @@ class HearthServerService : Service() {
         if (action == ACTION_STOP) {
             serviceScope.launch(Dispatchers.IO) {
                 try {
+                    mdnsDiscovery.unregisterService()
+                    multiNodeNetworkManager.updateMdnsState(false)
+                    multiNodeNetworkManager.stopMonitoring()
+                    tunnelManager.stopGlobalTunnel()
                     httpServer.stop()
                 } catch (e: Throwable) {
                     e.printStackTrace()
@@ -167,10 +183,40 @@ class HearthServerService : Service() {
         val notification = createNotification()
         safeStartForeground(notification)
 
+        // Register mDNS ZeroConf Service & MultiNode Monitoring
+        try {
+            mdnsDiscovery.registerService(httpServer.port)
+            multiNodeNetworkManager.updateMdnsState(true)
+            multiNodeNetworkManager.startMonitoring(httpServer.port)
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+
         // Initialize and start HTTP server strictly on Dispatchers.IO background scope
         serviceScope.launch(Dispatchers.IO) {
             try {
                 httpServer.start()
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
+
+            // Automatic Mobile Data / Global Relay Activation when Wi-Fi is disconnected or on Mobile Data (4G/5G)
+            try {
+                if (multiNodeNetworkManager.isCellularOrWifiDisconnected() && !tunnelManager.tunnelStatus.value.isActive) {
+                    val url = tunnelManager.startGlobalTunnel()
+                    multiNodeNetworkManager.updateGlobalRelayState(true, url)
+                }
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
+        }
+
+        // Observe global tunnel status and update multiNodeNetworkManager state
+        serviceScope.launch {
+            try {
+                tunnelManager.tunnelStatus.collectLatest { status ->
+                    multiNodeNetworkManager.updateGlobalRelayState(status.isActive, status.publicUrl)
+                }
             } catch (e: Throwable) {
                 e.printStackTrace()
             }
@@ -293,6 +339,10 @@ class HearthServerService : Service() {
 
     override fun onDestroy() {
         try {
+            mdnsDiscovery.unregisterService()
+            multiNodeNetworkManager.updateMdnsState(false)
+            multiNodeNetworkManager.stopMonitoring()
+            tunnelManager.stopGlobalTunnel()
             httpServer.stop()
         } catch (e: Throwable) {
             e.printStackTrace()

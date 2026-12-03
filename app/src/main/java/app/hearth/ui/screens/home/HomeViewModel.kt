@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hearth.core.model.AppTemplate
 import app.hearth.core.model.BatteryThermalState
+import app.hearth.core.model.NodeEndpoint
 import app.hearth.core.model.Snapshot
 import app.hearth.core.model.SnapshotConfig
 import app.hearth.core.model.TunnelStatus
@@ -14,6 +15,7 @@ import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.core.telemetry.SystemTelemetry
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
+import app.hearth.server.manager.MultiNodeNetworkManager
 import app.hearth.server.manager.SnapshotManager
 import app.hearth.server.manager.TunnelManager
 import app.hearth.server.repository.TemplateDeploymentRepository
@@ -36,7 +38,8 @@ class HomeViewModel @Inject constructor(
     private val hardwareTelemetryManager: HardwareTelemetryManager,
     private val httpServer: HearthHttpServer,
     private val rootShellManager: RootShellManager,
-    private val tunnelManager: TunnelManager
+    private val tunnelManager: TunnelManager,
+    private val multiNodeNetworkManager: MultiNodeNetworkManager
 ) : ViewModel() {
 
     private val _userRole = MutableStateFlow(UserRole.ADMIN)
@@ -49,6 +52,7 @@ class HomeViewModel @Inject constructor(
     val snapshotConfig: StateFlow<SnapshotConfig> = snapshotManager.snapshotConfig
     val isRooted: StateFlow<Boolean> = rootShellManager.isRooted
     val tunnelStatus: StateFlow<TunnelStatus> = tunnelManager.tunnelStatus
+    val nodeEndpoints: StateFlow<List<NodeEndpoint>> = multiNodeNetworkManager.nodeEndpoints
 
     val isServerRunning: Boolean get() = try { httpServer.isRunning } catch (_: Exception) { false }
     val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }
@@ -56,6 +60,11 @@ class HomeViewModel @Inject constructor(
     val port: Int get() = try { httpServer.port } catch (_: Exception) { 8080 }
 
     init {
+        try {
+            multiNodeNetworkManager.scanActiveInterfaces()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
         viewModelScope.launch {
             try {
                 hardwareTelemetryManager.telemetry.collectLatest { sys ->
@@ -90,9 +99,11 @@ class HomeViewModel @Inject constructor(
     fun toggleGlobalTunnel(enable: Boolean) {
         try {
             if (enable) {
-                tunnelManager.startGlobalTunnel()
+                val url = tunnelManager.startGlobalTunnel()
+                multiNodeNetworkManager.updateGlobalRelayState(true, url)
             } else {
                 tunnelManager.stopGlobalTunnel()
+                multiNodeNetworkManager.updateGlobalRelayState(false, "")
             }
         } catch (e: Exception) {
             e.printStackTrace()

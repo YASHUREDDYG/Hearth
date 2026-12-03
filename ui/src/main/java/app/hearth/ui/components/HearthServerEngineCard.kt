@@ -10,23 +10,21 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Router
-import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.hearth.core.model.NodeEndpoint
+import app.hearth.core.model.NodeType
 import app.hearth.ui.rememberHearthHaptics
 
 @Composable
@@ -40,18 +38,72 @@ fun HearthServerEngineCard(
     isGlobalTunnelActive: Boolean = false,
     globalTunnelUrl: String = "",
     isConnecting: Boolean = false,
+    nodeEndpoints: List<NodeEndpoint> = emptyList(),
     onToggleGlobalTunnel: ((Boolean) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptics = rememberHearthHaptics()
 
-    val liveUrl = if (deviceIp.contains("Disconnected")) {
-        deviceIp
-    } else {
-        "http://$deviceIp:$port"
-    }
     val sageGreen = Color(0xFF2E7D32)
     val clayRed = Color(0xFFC96442)
+
+    // Build fallback list if nodeEndpoints is empty
+    val effectiveEndpoints = remember(nodeEndpoints, deviceIp, port, isGlobalTunnelActive, globalTunnelUrl) {
+        if (nodeEndpoints.isNotEmpty()) {
+            nodeEndpoints
+        } else {
+            val list = mutableListOf<NodeEndpoint>()
+            if (!deviceIp.contains("Disconnected")) {
+                list.add(
+                    NodeEndpoint(
+                        id = "wifi-fallback",
+                        type = NodeType.WIFI,
+                        interfaceName = "wlan0",
+                        ipAddress = deviceIp,
+                        url = "http://$deviceIp:$port",
+                        status = "ACTIVE",
+                        isPrimary = true
+                    )
+                )
+                list.add(
+                    NodeEndpoint(
+                        id = "mdns-fallback",
+                        type = NodeType.MDNS,
+                        interfaceName = "mdns",
+                        ipAddress = "hearth-server.local",
+                        url = "http://hearth-server.local:$port",
+                        status = "ZEROCONF READY"
+                    )
+                )
+            }
+            if (isGlobalTunnelActive && globalTunnelUrl.isNotBlank()) {
+                list.add(
+                    NodeEndpoint(
+                        id = "global-fallback",
+                        type = NodeType.GLOBAL_RELAY,
+                        interfaceName = "global-relay",
+                        ipAddress = globalTunnelUrl.removePrefix("https://").removePrefix("http://"),
+                        url = globalTunnelUrl,
+                        status = "GLOBAL HTTPS"
+                    )
+                )
+            }
+            if (list.isEmpty()) {
+                list.add(
+                    NodeEndpoint(
+                        id = "local-fallback",
+                        type = NodeType.WIFI,
+                        interfaceName = "wlan0",
+                        ipAddress = "127.0.0.1",
+                        url = "http://127.0.0.1:$port",
+                        status = "LOCAL LOOPBACK",
+                        isPrimary = true
+                    )
+                )
+            }
+            list
+        }
+    }
 
     HearthCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -73,7 +125,7 @@ fun HearthServerEngineCard(
                     )
                     Column {
                         Text(
-                            text = "HEARTH SERVER ENGINE",
+                            text = "MULTI-NODE ADAPTER ENGINE",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Bold,
@@ -82,7 +134,7 @@ fun HearthServerEngineCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Embedded Web & API Infrastructure",
+                            text = "Active Multi-Node Endpoints & ZeroConf",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -115,62 +167,69 @@ fun HearthServerEngineCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Live Local Address (Clickable / Copyable) & Login PIN
+            // Login PIN Section
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        try {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            val clip = ClipData.newPlainText("Hearth URL", liveUrl)
-                            clipboard?.setPrimaryClip(clip)
-                            haptics.performClick()
-                            Toast.makeText(context, "URL copied: $liveUrl", Toast.LENGTH_SHORT).show()
-                        } catch (_: Exception) {}
-                    },
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
                     Text(
-                        text = "LIVE SERVER ADDRESS",
+                        text = "SECURITY ACCESS PIN",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.secondary
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = liveUrl,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = if (isServerRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "Copy URL",
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "LOGIN PIN",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.secondary
+                        text = "Required for Web & API authentication",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                     )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                ) {
                     Text(
                         text = sessionPin,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 14.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
+
+            // Section Header: Active Network Node Endpoints
+            Text(
+                text = "ACTIVE CONNECTION ENDPOINTS",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Multi-Node Endpoints List
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                effectiveEndpoints.forEach { endpoint ->
+                    NodeEndpointRow(
+                        endpoint = endpoint,
+                        isServerRunning = isServerRunning,
+                        onCopyUrl = { url ->
+                            try {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                val clip = ClipData.newPlainText("Hearth Node URL", url)
+                                clipboard?.setPrimaryClip(clip)
+                                haptics.performClick()
+                                Toast.makeText(context, "Copied: $url", Toast.LENGTH_SHORT).show()
+                            } catch (_: Exception) {}
+                        }
                     )
                 }
             }
@@ -199,12 +258,12 @@ fun HearthServerEngineCard(
                     )
                     Column {
                         Text(
-                            text = "Global HTTPS Web Tunnel",
+                            text = "Global P2P / Cellular HTTPS Relay",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Bypass AP Isolation & remote access",
+                            text = "Global access via 4G/5G or AP Isolation",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -220,7 +279,7 @@ fun HearthServerEngineCard(
                 )
             }
 
-            // Connecting Progress Spinner Box (When Tunnel is connecting or active without URL yet)
+            // Connecting Progress Spinner Box (When Tunnel is connecting)
             AnimatedVisibility(visible = isConnecting || (isGlobalTunnelActive && globalTunnelUrl.isBlank())) {
                 Column(modifier = Modifier.padding(top = 10.dp)) {
                     Surface(
@@ -239,7 +298,7 @@ fun HearthServerEngineCard(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Connecting Outbound Reverse Tunnel Gateway...",
+                                text = "Establishing Global P2P Outbound Tunnel...",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontWeight = FontWeight.Medium
                                 ),
@@ -250,60 +309,9 @@ fun HearthServerEngineCard(
                 }
             }
 
-            // Public HTTPS URL Box (When Tunnel Active and URL ready)
-            AnimatedVisibility(visible = isGlobalTunnelActive && globalTunnelUrl.isNotBlank() && !isConnecting) {
-                Column(modifier = Modifier.padding(top = 10.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                try {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    val clip = ClipData.newPlainText("Global HTTPS URL", globalTunnelUrl)
-                                    clipboard?.setPrimaryClip(clip)
-                                    haptics.performClick()
-                                    Toast.makeText(context, "Public HTTPS URL copied: $globalTunnelUrl", Toast.LENGTH_SHORT).show()
-                                } catch (_: Exception) {}
-                            }
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "GLOBAL HTTPS PUBLIC URL",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = globalTunnelUrl,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.ContentCopy,
-                                    contentDescription = "Copy Public URL",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Helpful Router Diagnostic Tip Card
+            // Diagnostic Tip Card
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
@@ -321,7 +329,7 @@ fun HearthServerEngineCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Router AP Isolation detected? Turn on Global Web Tunnel or connect laptop to this phone's Mobile Hotspot.",
+                        text = "Connect via Wi-Fi IP, hearth-server.local (mDNS), Mobile Hotspot, or Global HTTPS Relay when on Mobile Data.",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontWeight = FontWeight.Medium,
                             lineHeight = 16.sp
@@ -358,13 +366,103 @@ fun HearthServerEngineCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = if (isServerRunning) "STOP SERVER" else "START SERVER",
+                        text = if (isServerRunning) "STOP MULTI-NODE SERVER" else "START MULTI-NODE SERVER",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
                         )
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun NodeEndpointRow(
+    endpoint: NodeEndpoint,
+    isServerRunning: Boolean,
+    onCopyUrl: (String) -> Unit
+) {
+    val (icon, title) = when (endpoint.type) {
+        NodeType.WIFI -> Pair(Icons.Rounded.Wifi, "📶 Wi-Fi Endpoint (${endpoint.interfaceName})")
+        NodeType.HOTSPOT -> Pair(Icons.Rounded.WifiTethering, "📲 Hotspot Endpoint (${endpoint.interfaceName})")
+        NodeType.CELLULAR -> Pair(Icons.Rounded.SignalCellular4Bar, "🌐 Cellular 4G/5G Node (${endpoint.interfaceName})")
+        NodeType.TETHERING -> Pair(Icons.Rounded.Usb, "⚡ USB / BT Tether Node (${endpoint.interfaceName})")
+        NodeType.MDNS -> Pair(Icons.Rounded.Dns, "🏷️ mDNS ZeroConf Node (local)")
+        NodeType.GLOBAL_RELAY -> Pair(Icons.Rounded.Public, "🌐 Global P2P HTTPS Relay")
+    }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCopyUrl(endpoint.url) }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isServerRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = endpoint.status,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = endpoint.url,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (isServerRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = { onCopyUrl(endpoint.url) },
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = "Copy Node Endpoint URL",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
     }
@@ -380,8 +478,14 @@ fun HearthServerEngineCardPreview() {
             port = 8080,
             sessionPin = "482910",
             isGlobalTunnelActive = true,
-            globalTunnelUrl = "https://hearth-server-8f92ab.trycloudflare.com",
+            globalTunnelUrl = "https://hearth-app-9f21ab.pinggy.link",
             isConnecting = false,
+            nodeEndpoints = listOf(
+                NodeEndpoint(type = NodeType.WIFI, interfaceName = "wlan0", ipAddress = "192.168.1.105", url = "http://192.168.1.105:8080", status = "ACTIVE", isPrimary = true),
+                NodeEndpoint(type = NodeType.MDNS, interfaceName = "mdns", ipAddress = "hearth-server.local", url = "http://hearth-server.local:8080", status = "ZEROCONF READY"),
+                NodeEndpoint(type = NodeType.HOTSPOT, interfaceName = "ap0", ipAddress = "192.168.43.1", url = "http://192.168.43.1:8080", status = "HOTSPOT ACTIVE"),
+                NodeEndpoint(type = NodeType.GLOBAL_RELAY, interfaceName = "global-relay", ipAddress = "hearth-app-9f21ab.pinggy.link", url = "https://hearth-app-9f21ab.pinggy.link", status = "GLOBAL HTTPS")
+            ),
             onToggleServer = {},
             onToggleGlobalTunnel = {}
         )

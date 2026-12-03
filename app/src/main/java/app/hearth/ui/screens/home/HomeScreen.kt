@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.hearth.core.model.AppTemplate
 import app.hearth.core.model.BatteryThermalState
+import app.hearth.core.model.NodeEndpoint
 import app.hearth.core.model.SafetyStatus
 import app.hearth.core.model.Snapshot
 import app.hearth.core.model.TemplateStatus
@@ -48,6 +49,7 @@ fun HomeScreen(
     val snapshots by viewModel.snapshots.collectAsState()
     val isRooted by viewModel.isRooted.collectAsState()
     val tunnelStatus by viewModel.tunnelStatus.collectAsState()
+    val nodeEndpoints by viewModel.nodeEndpoints.collectAsState()
 
     HomeScreenContent(
         userRole = userRole,
@@ -59,6 +61,7 @@ fun HomeScreen(
         isGlobalTunnelActive = tunnelStatus.globalTunnelActive || tunnelStatus.cloudflareActive || tunnelStatus.isActive,
         globalTunnelUrl = if (tunnelStatus.publicUrl.isNotBlank()) tunnelStatus.publicUrl else if (tunnelStatus.globalTunnelUrl.isNotBlank()) tunnelStatus.globalTunnelUrl else tunnelStatus.cloudflareUrl,
         isConnecting = tunnelStatus.isConnecting,
+        nodeEndpoints = nodeEndpoints,
         templates = templates,
         snapshots = snapshots,
         isRooted = isRooted,
@@ -81,6 +84,7 @@ fun HomeScreenContent(
     isGlobalTunnelActive: Boolean = false,
     globalTunnelUrl: String = "",
     isConnecting: Boolean = false,
+    nodeEndpoints: List<NodeEndpoint> = emptyList(),
     templates: List<AppTemplate>,
     snapshots: List<Snapshot>,
     isRooted: Boolean = false,
@@ -165,6 +169,7 @@ fun HomeScreenContent(
                     isGlobalTunnelActive = isGlobalTunnelActive,
                     globalTunnelUrl = globalTunnelUrl,
                     isConnecting = isConnecting,
+                    nodeEndpoints = nodeEndpoints,
                     onToggleGlobalTunnel = onToggleGlobalTunnel
                 )
             }

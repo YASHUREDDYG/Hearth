@@ -8,6 +8,8 @@ import app.hearth.server.db.HearthDatabaseManager
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
 import app.hearth.server.manager.HearthJavaTunnelEngine
+import app.hearth.server.manager.HearthMdnsDiscovery
+import app.hearth.server.manager.MultiNodeNetworkManager
 import app.hearth.server.manager.ProotAlpineManager
 import app.hearth.server.manager.RoutineEngine
 import app.hearth.server.manager.SnapshotManager
@@ -50,6 +52,18 @@ object ServerModule {
     fun provideSshSftpServerManager(
         rootShellManager: RootShellManager
     ): SshSftpServerManager = SshSftpServerManager(rootShellManager)
+
+    @Provides
+    @Singleton
+    fun provideMultiNodeNetworkManager(
+        @ApplicationContext context: Context
+    ): MultiNodeNetworkManager = MultiNodeNetworkManager(context)
+
+    @Provides
+    @Singleton
+    fun provideHearthMdnsDiscovery(
+        @ApplicationContext context: Context
+    ): HearthMdnsDiscovery = HearthMdnsDiscovery(context)
 
     @Provides
     @Singleton
