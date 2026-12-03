@@ -196,6 +196,126 @@ fun HearthServerEngineCard(
                 }
             }
 
+            // Prominent Green Card at the top of the card when Global HTTPS Relay is ACTIVE or CONNECTING
+            AnimatedVisibility(visible = isGlobalTunnelActive || isConnecting) {
+                Column(modifier = Modifier.padding(top = 16.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFE8F5E9),
+                        border = BorderStroke(1.5.dp, sageGreen),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = sageGreen,
+                                        modifier = Modifier.size(10.dp)
+                                    ) {}
+                                    Text(
+                                        text = "GLOBAL HTTPS RELAY ACTIVE",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.5.sp
+                                        ),
+                                        color = sageGreen
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = sageGreen.copy(alpha = 0.15f)
+                                ) {
+                                    Text(
+                                        text = if (isConnecting && (globalTunnelUrl.isBlank() || globalTunnelUrl.contains("Connecting"))) "CONNECTING..." else "LIVE PUBLIC LINK",
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = sageGreen
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            val displayUrl = if (globalTunnelUrl.isNotBlank()) globalTunnelUrl else "Connecting to Global HTTPS Relay..."
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (isConnecting || globalTunnelUrl.isBlank() || globalTunnelUrl.contains("Connecting")) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = sageGreen
+                                    )
+                                }
+                                Text(
+                                    text = displayUrl,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    ),
+                                    color = Color(0xFF1B5E20)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = "Access your Hearth server securely from any laptop, browser, or cellular network worldwide!",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                color = Color(0xFF2E7D32)
+                            )
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Button(
+                                onClick = {
+                                    try {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        val clip = ClipData.newPlainText("Hearth Public Link", displayUrl)
+                                        clipboard?.setPrimaryClip(clip)
+                                        haptics.performClick()
+                                        Toast.makeText(context, "Copied Public Link: $displayUrl", Toast.LENGTH_SHORT).show()
+                                    } catch (_: Exception) {}
+                                },
+                                enabled = globalTunnelUrl.isNotBlank() && !globalTunnelUrl.contains("Connecting"),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = sageGreen,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy Public Link",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Copy Public Link",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // Login PIN Section

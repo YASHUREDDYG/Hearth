@@ -29,6 +29,19 @@ class TunnelManager @Inject constructor(
     val activeRoutes: StateFlow<List<RoutingRule>> = _activeRoutes.asStateFlow()
 
     /**
+     * Immediately emits an optimistic connecting TunnelStatus so UI switches to ON and shows progress spinner.
+     */
+    fun setConnectingState() {
+        _tunnelStatus.value = TunnelStatus(
+            isActive = true,
+            isConnecting = true,
+            globalTunnelActive = true,
+            cloudflareActive = true,
+            publicUrl = "Connecting to Global HTTPS Relay..."
+        )
+    }
+
+    /**
      * Launches HearthJavaTunnelEngine outbound reverse tunnel engine on Dispatchers.IO,
      * extracts assigned public HTTPS URL, and emits active TunnelStatus.
      */
@@ -37,7 +50,8 @@ class TunnelManager @Inject constructor(
             isConnecting = true,
             isActive = true,
             globalTunnelActive = true,
-            cloudflareActive = true
+            cloudflareActive = true,
+            publicUrl = if (_tunnelStatus.value.publicUrl.isNotBlank()) _tunnelStatus.value.publicUrl else "Connecting to Global HTTPS Relay..."
         )
         val domain = if (!customDomain.isNullOrBlank()) {
             customDomain

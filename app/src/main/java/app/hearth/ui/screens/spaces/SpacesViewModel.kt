@@ -184,6 +184,9 @@ class SpacesViewModel @Inject constructor(
     }
 
     fun toggleGlobalTunnel(enable: Boolean) {
+        if (enable) {
+            tunnelManager.setConnectingState()
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 if (enable) {

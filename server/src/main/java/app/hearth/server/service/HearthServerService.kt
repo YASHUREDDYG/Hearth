@@ -220,9 +220,9 @@ class HearthServerService : Service() {
                 e.printStackTrace()
             }
 
-            // Automatic Mobile Data / Global Relay Activation when Wi-Fi is disconnected or on Mobile Data (4G/5G)
+            // Auto-Start Global HTTPS Tunnel on server launch
             try {
-                if (multiNodeNetworkManager.isCellularOrWifiDisconnected() && !tunnelManager.tunnelStatus.value.isActive) {
+                if (success && !tunnelManager.tunnelStatus.value.isActive) {
                     val url = tunnelManager.startGlobalTunnel()
                     multiNodeNetworkManager.updateGlobalRelayState(true, url)
                 }

@@ -102,6 +102,9 @@ class HomeViewModel @Inject constructor(
     }
 
     fun toggleGlobalTunnel(enable: Boolean) {
+        if (enable) {
+            tunnelManager.setConnectingState()
+        }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 if (enable) {
