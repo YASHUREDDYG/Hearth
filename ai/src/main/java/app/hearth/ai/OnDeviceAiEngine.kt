@@ -6,6 +6,7 @@ import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import java.io.File
+import java.io.FileOutputStream
 import java.net.URL
 import java.net.HttpURLConnection
 import java.security.MessageDigest
@@ -21,6 +22,7 @@ class OnDeviceAiEngine(private val context: Context) {
     val specs = listOf(
         ModelSpec("smollm2-135m", "SmolLM2 135M", "135M", MODEL_SIZE, SHA, MODEL_URL),
         ModelSpec("smollm2-360m", "SmolLM2 360M", "360M", 373719040L, "8e2834da211b439751af968ed650febdde5a8cb8d88bc6c1a3059f049caa5c2e", "https://huggingface.co/litert-community/SmolLM2-360M-Instruct/resolve/327625a06971d1333da38549f7680e30ced80a6e/SmolLM2_360M_instruct.litertlm"),
+        ModelSpec("qwen2-0-5b", "Qwen2 0.5B Instruct", "0.5B", 647377840L, "0f01cc004b8eb62b92ba6be85ed05a248ba0d2f78af94c4949b313eccfb4c157", "https://huggingface.co/litert-community/Qwen2-0.5B-Instruct/resolve/6412f2b6afabca3cc299dcac80740dc856ef298d/Qwen2_0.5B_Instruct.litertlm"),
     )
     val modelDirectory = File(context.filesDir, "HEARTH/AI").apply { check(isDirectory || mkdirs()) }
     private fun file(id: String) = File(modelDirectory, "$id.litertlm")
@@ -77,11 +79,34 @@ class OnDeviceAiEngine(private val context: Context) {
             downloadError.value = null
             check(modelDirectory.usableSpace > spec.bytes + 64 * 1024 * 1024) { "Insufficient phone storage for this model" }
             downloadProgress.value = 0f
-            val connection = URL(spec.url).openConnection().apply { connectTimeout = 15000; readTimeout = 30000 }
+            val connection = (URL(spec.url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20000
+                readTimeout = 60000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Hearth/1.0 model-downloader")
+            }
             val hash = MessageDigest.getInstance("SHA-256")
-            var count = 0L
-            connection.getInputStream().use { input ->
-                tmp.outputStream().use { output ->
+            var count = if (tmp.isFile) tmp.length() else 0L
+            if (count > spec.bytes) { tmp.delete(); count = 0L }
+            if (count > 0L) {
+                tmp.inputStream().use { input ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        hash.update(buffer, 0, n)
+                    }
+                }
+                connection.setRequestProperty("Range", "bytes=$count-")
+            }
+            val responseCode = connection.responseCode
+            if (count > 0L && responseCode != HttpURLConnection.HTTP_PARTIAL) {
+                tmp.delete()
+                count = 0L
+                hash.reset()
+            }
+            connection.inputStream.use { input ->
+                FileOutputStream(tmp, count > 0L).use { output ->
                     val bytes = ByteArray(65536)
                     while (true) {
                         val n = input.read(bytes)
@@ -94,6 +119,7 @@ class OnDeviceAiEngine(private val context: Context) {
                     }
                 }
             }
+            connection.disconnect()
             check(count == spec.bytes && hash.digest().joinToString("") { "%02x".format(it) } == spec.sha) { "Model download failed verification" }
             check(tmp.renameTo(modelFile)) { "Could not save model" }
             catalog.value = specs.map(::info)
