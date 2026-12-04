@@ -26,6 +26,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -96,9 +97,9 @@ class HearthServerService : Service() {
         val action = intent?.action ?: ACTION_START
 
         if (action == ACTION_STOP) {
-            serviceScope.launch(Dispatchers.IO) {
-                stopServerStateAndBroadcast()
-            }
+            // Complete shutdown before stopping the service. Launching this work asynchronously
+            // allowed Android to tear down the process before the HTTP socket was closed.
+            runBlocking(Dispatchers.IO) { stopServerStateAndBroadcast() }
             releaseLocks()
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE)
