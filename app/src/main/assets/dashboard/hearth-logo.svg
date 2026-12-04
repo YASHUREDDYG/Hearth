@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="hearth-core-grad" x1="256" y1="156" x2="256" y2="288" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E38564"/><stop offset=".55" stop-color="#D97757"/><stop offset="1" stop-color="#BD5B3B"/></linearGradient>
+    <linearGradient id="cream-pillar-grad" x1="256" y1="120" x2="256" y2="392" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7F4EE"/><stop offset="1" stop-color="#E4DFD4"/></linearGradient>
+    <linearGradient id="amber-cursor-grad" x1="256" y1="316" x2="256" y2="356" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ECB678"/><stop offset="1" stop-color="#D99B58"/></linearGradient>
+  </defs>
+  <rect x="116" y="120" width="52" height="272" rx="26" fill="url(#cream-pillar-grad)"/><rect x="142" y="200" width="54" height="44" rx="22" fill="url(#cream-pillar-grad)"/>
+  <rect x="344" y="120" width="52" height="272" rx="26" fill="url(#cream-pillar-grad)"/><rect x="316" y="200" width="54" height="44" rx="22" fill="url(#cream-pillar-grad)"/>
+  <rect x="218" y="156" width="76" height="132" rx="24" fill="url(#hearth-core-grad)"/><rect x="218" y="316" width="76" height="40" rx="20" fill="url(#amber-cursor-grad)"/>
+</svg>

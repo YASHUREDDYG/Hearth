@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🫀 Hearth
+# <img src="docs/hearth-logo.svg" alt="" width="42" height="42" align="absmiddle"> Hearth
 
 ### *Give your old phone a new home.*
 

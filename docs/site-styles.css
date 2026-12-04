@@ -153,9 +153,11 @@ code, pre {
   color: var(--text-primary);
 }
 
-.brand-logo svg {
+.brand-logo img {
   width: 32px;
   height: 32px;
+  object-fit: contain;
+  display: block;
 }
 
 .nav-links {

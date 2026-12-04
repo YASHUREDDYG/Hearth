@@ -177,7 +177,8 @@ body {
 .header-left, .header-right { display: flex; align-items: center; gap: 16px; }
 
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand-logo { font-size: 22px; }
+.brand-logo { width: 30px; height: 30px; object-fit: contain; display: block; }
+.login-logo { width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto 12px; }
 .brand-title { font-family: var(--font-serif); font-size: 22px; font-weight: 600; }
 .version-badge {
   font-size: 11px;
