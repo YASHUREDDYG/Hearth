@@ -66,11 +66,18 @@
       root.replaceChildren();
       for (const model of data.models) {
         const row = document.createElement('div');
-        const title = document.createElement('span');
-        title.textContent = model.name + ' · ' + Math.round(model.bytes / 1000000) + ' MB ';
-        row.append(title);
+        row.className = 'ai-model-row';
+        const details = document.createElement('div');
+        details.className = 'ai-model-details';
+        const name = document.createElement('strong');
+        name.textContent = model.name;
+        const meta = document.createElement('span');
+        meta.textContent = `${model.sizeMb} MB${model.installed ? ' · Installed on phone' : ' · Available to download'}`;
+        details.append(name, meta);
+        row.append(details);
         for (const action of ['select', 'download']) {
           const button = document.createElement('button');
+          button.className = `button button-pill ${action === 'select' ? 'button-secondary' : 'button-primary'}`;
           button.textContent = action === 'select' ? (data.selected === model.id ? 'Selected' : 'Use model') : (model.installed ? 'Installed' : 'Download to phone');
           button.disabled = action === 'select' ? data.selected === model.id : model.installed || Boolean(data.downloading);
           button.onclick = async () => {

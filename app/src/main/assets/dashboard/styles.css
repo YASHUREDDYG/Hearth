@@ -292,6 +292,70 @@ body {
 .ai-mode-banner .pill-badge { margin-left: auto; background: var(--hover-overlay); color: var(--text-secondary); white-space: nowrap; }
 .ai-mode-banner code { font-family: var(--font-mono); }
 
+/* AI workspace */
+#ai { max-width: 1120px; }
+#ai-models { display: grid; gap: 10px; margin: 0 0 10px; }
+.ai-model-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 14px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-subtle);
+}
+.ai-model-details { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+.ai-model-details strong { font-size: 14px; }
+.ai-model-details span { color: var(--text-secondary); font: 11px var(--font-mono); }
+.ai-model-row .button { min-width: 108px; }
+#ai-download-status { min-height: 24px; padding: 6px 2px; color: var(--text-secondary); font-size: 12px; }
+#local-chat-form, #network-ai-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-subtle);
+}
+#local-chat-form p, #network-ai-form p { color: var(--text-secondary); font-size: 12px; }
+#local-chat-form label, #network-ai-form label { color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+#local-prompt, #network-ai-form input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 12px 14px;
+  color: var(--text-primary);
+  background: var(--bg-warm);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  font: 13px var(--font-body);
+  outline: none;
+  transition: var(--transition-smooth);
+}
+#local-prompt { min-height: 100px; resize: vertical; }
+#local-prompt:focus, #network-ai-form input:not([type="checkbox"]):focus { border-color: var(--accent-clay); box-shadow: 0 0 0 3px rgba(201,100,66,.14); }
+#local-chat-form button, #network-ai-form button { justify-self: start; }
+#local-answer {
+  min-height: 0;
+  margin-top: 12px;
+  padding: 14px 16px;
+  color: var(--text-primary);
+  background: var(--accent-light, #F9EBE6);
+  border-left: 3px solid var(--accent-clay);
+  border-radius: 0 10px 10px 0;
+  white-space: pre-wrap;
+}
+#network-ai-form { grid-template-columns: 1fr 1fr; align-items: center; }
+#network-ai-form p, #network-ai-form label { grid-column: 1 / -1; }
+#network-ai-form label { display: flex; align-items: center; gap: 8px; }
+#network-ai-form button { grid-column: 1; }
+#network-ai-save-status { color: var(--accent-sage); font-size: 12px; }
+.button:disabled { opacity: .5; cursor: not-allowed; }
+.button:hover:not(:disabled) { filter: brightness(.97); transform: translateY(-1px); }
+button, input, textarea { font-family: inherit; }
+
 .view { display: none; }
 .view.active { display: block; }
 
@@ -370,4 +434,8 @@ body {
   .metric-card { padding: 16px; }
   .ai-mode-banner { flex-wrap: wrap; }
   .ai-mode-banner .pill-badge { margin-left: 48px; }
+  .ai-model-row { align-items: flex-start; flex-wrap: wrap; }
+  .ai-model-row .button { flex: 1; min-width: 0; }
+  #network-ai-form { grid-template-columns: 1fr; }
+  #network-ai-form p, #network-ai-form label, #network-ai-form button { grid-column: 1; }
 }
