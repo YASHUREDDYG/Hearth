@@ -480,6 +480,39 @@ code, pre {
   line-height: 1.65;
 }
 
+/* AI technology section */
+.ai-technology-section {
+  padding: 6rem 0;
+  background: var(--surface-color);
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+.ai-technology-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+.ai-tech-card { min-height: 220px; }
+.ai-tech-kicker {
+  display: inline-block;
+  margin-bottom: .8rem;
+  color: var(--accent-color);
+  font: 600 .75rem/1.2 var(--font-sans);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.ai-technology-note {
+  max-width: 760px;
+  margin: 1.5rem auto 0;
+  color: var(--text-secondary);
+  text-align: center;
+}
+@media (max-width: 768px) {
+  .ai-technology-section { padding: 4rem 0; }
+  .ai-technology-grid { grid-template-columns: 1fr; }
+  .ai-tech-card { min-height: auto; }
+}
+
 /* Footer */
 .footer {
   border-top: 1px solid var(--border-color);

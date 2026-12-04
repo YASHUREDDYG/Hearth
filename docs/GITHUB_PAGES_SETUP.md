@@ -15,7 +15,7 @@ There are two primary methods for serving the `/docs` directory via GitHub Pages
 Hearth includes a pre-configured workflow at `.github/workflows/deploy-pages.yml`. This automatically builds and publishes the website whenever changes are pushed to the `main` branch.
 
 #### Step-by-Step Setup:
-1. Navigate to your GitHub repository: `https://github.com/yashwanth4545/Hearth`.
+1. Navigate to your GitHub repository: `https://github.com/YASHUREDDYG/Hearth`.
 2. Click on **Settings** (top navigation tab).
 3. In the left sidebar under the **Code and automation** section, click **Pages**.
 4. Under **Build and deployment**:
@@ -44,7 +44,7 @@ If you prefer GitHub Pages to directly serve the `/docs` folder without GitHub A
 
 Once deployed, your Hearth website will be live at:
 
-- **Default URL**: `https://yashwanth4545.github.io/Hearth/`
+- **Default URL**: `https://yashureddyg.github.io/Hearth/`
 - **Custom Domain (Optional)**: If configured under repository Settings → Pages → Custom domain (e.g. `hearth.app`).
 
 ---

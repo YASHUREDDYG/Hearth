@@ -156,6 +156,15 @@
           </button>
         </header>
 
+        <div class="connection-banner" role="status" aria-live="polite">
+          <span class="connection-banner-dot" id="connection-banner-dot"></span>
+          <div>
+            <strong id="connection-banner-title">Checking Hearth server…</strong>
+            <p id="connection-banner-copy">The dashboard will show live values after the PIN session is authenticated.</p>
+          </div>
+          <span class="connection-banner-meta" id="connection-banner-meta">Waiting</span>
+        </div>
+
         <div class="metrics-grid">
           <article class="metric-card">
             <div class="metric-icon-wrapper">⚡</div>
@@ -270,6 +279,11 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
             <p class="section-subtitle">Choose a model below. Downloads are stored on the server phone in HEARTH/AI.</p>
           </div>
         </header>
+        <div class="ai-mode-banner" role="status">
+          <span class="ai-mode-icon">✦</span>
+          <div><strong>Local-first AI</strong><p>Models are stored in <code>HEARTH/AI</code>. Network AI is opt-in and never enabled by default.</p></div>
+          <span id="network-ai-status" class="pill-badge">Local AI mode</span>
+        </div>
         <div id="ai-models" aria-live="polite"></div>
         <p id="ai-download-status"></p>
         <form id="local-chat-form">
@@ -286,7 +300,7 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
           <input id="network-ai-model" type="text" placeholder="Model name" maxlength="128" autocomplete="off">
           <input id="network-ai-key" type="password" placeholder="API key (stored locally)" autocomplete="off">
           <button type="submit">Save network AI settings</button>
-          <span id="network-ai-status" aria-live="polite"></span>
+          <span id="network-ai-save-status" aria-live="polite"></span>
         </form>
       </section>
 

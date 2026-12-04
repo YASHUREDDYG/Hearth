@@ -104,7 +104,7 @@
   }
   document.getElementById('network-ai-form')?.addEventListener('submit', async event => {
     event.preventDefault();
-    const status = document.getElementById('network-ai-status');
+    const status = document.getElementById('network-ai-save-status');
     try {
       const response = await secureFetch('/api/ai/network', {method:'POST', body:JSON.stringify({
         enabled: document.getElementById('network-ai-enabled').checked,
@@ -316,6 +316,10 @@
       const sidebarIp = document.getElementById('sidebar-ip');
       const sidebarPin = document.getElementById('sidebar-pin');
       const sessionBadge = document.getElementById('session-badge');
+      const connectionDot = document.getElementById('connection-banner-dot');
+      const connectionTitle = document.getElementById('connection-banner-title');
+      const connectionCopy = document.getElementById('connection-banner-copy');
+      const connectionMeta = document.getElementById('connection-banner-meta');
 
       if (batEl) batEl.textContent = Number.isFinite(data.batteryLevel) && data.batteryLevel >= 0 ? `${data.batteryLevel}%` : 'Unavailable';
       if (tempEl) tempEl.textContent = Number.isFinite(data.temperatureCelsius) ? `${data.temperatureCelsius.toFixed(1)}°C` : 'Unavailable';
@@ -334,6 +338,10 @@
         const running = data.serverStatus === 'RUNNING';
         sessionBadge.textContent = running ? 'Online' : 'Offline';
         sessionBadge.classList.toggle('success', running);
+        connectionDot?.classList.toggle('online', running);
+        if (connectionTitle) connectionTitle.textContent = running ? 'Hearth server is online' : 'Hearth server is stopped';
+        if (connectionCopy) connectionCopy.textContent = running ? 'Live telemetry is connected to this authenticated phone session.' : 'Start the server in the Android app, then refresh this dashboard.';
+        if (connectionMeta) connectionMeta.textContent = running ? 'Connected' : 'Offline';
       }
 
       if (sidebarIp) sidebarIp.textContent = `IP: ${data.deviceIp || 'Unavailable'}`;
@@ -343,6 +351,14 @@
       hideLoginOverlay();
     } catch (e) {
       console.warn('[Hearth Telemetry] Error polling status:', e);
+      const connectionDot = document.getElementById('connection-banner-dot');
+      const connectionTitle = document.getElementById('connection-banner-title');
+      const connectionCopy = document.getElementById('connection-banner-copy');
+      const connectionMeta = document.getElementById('connection-banner-meta');
+      connectionDot?.classList.remove('online');
+      if (connectionTitle) connectionTitle.textContent = 'Waiting for Hearth server';
+      if (connectionCopy) connectionCopy.textContent = 'Start the server and sign in with the current six-digit PIN to load live values.';
+      if (connectionMeta) connectionMeta.textContent = 'Waiting';
     }
   }
 

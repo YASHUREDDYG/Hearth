@@ -4,8 +4,8 @@
 
 ### *Give your old phone a new home.*
 
-[![Website](https://img.shields.io/badge/Website-yashwanth4545.github.io%2FHearth-c96442?style=for-the-badge&logo=googlechrome&logoColor=white)](https://yashwanth4545.github.io/Hearth/)
-[![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yashwanth4545/Hearth/releases)
+[![Website](https://img.shields.io/badge/Website-yashureddyg.github.io%2FHearth-c96442?style=for-the-badge&logo=googlechrome&logoColor=white)](https://yashureddyg.github.io/Hearth/)
+[![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/YASHUREDDYG/Hearth/releases)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%207--Module-blue?style=for-the-badge)](https://developer.android.com/topic/architecture)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge)](LICENSE)
@@ -76,7 +76,7 @@ The embedded dashboard uses plain HTTP on the local network. Use it only on a tr
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/yashwanth4545/Hearth.git
+   git clone https://github.com/YASHUREDDYG/Hearth.git
    cd Hearth
    ```
 
