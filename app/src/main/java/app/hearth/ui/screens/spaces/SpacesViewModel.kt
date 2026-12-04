@@ -30,7 +30,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SpacesViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val httpServer: HearthHttpServer,
     private val alpineManager: ProotAlpineManager,
     private val sshManager: SshSftpServerManager,
@@ -85,56 +85,17 @@ class SpacesViewModel @Inject constructor(
 
     private fun updateServicesList() {
         try {
-            val alpine = alpineManager.alpineStatus.value
-            val ssh = sshManager.sshStatus.value
-            val tunnel = tunnelManager.tunnelStatus.value
-            val web = webDeployManager.hostingStatus.value
             val isHttpServerRunning = try { httpServer.isRunning } catch (_: Exception) { false }
             val httpPort = try { httpServer.port } catch (_: Exception) { 8080 }
-            val httpPin = try { httpServer.sessionPin } catch (_: Exception) { "******" }
 
-            val list = listOf(
-                ServiceControlItem(
-                    id = "hearth_http",
-                    name = "Embedded HTTP Server",
-                    subtitle = "Web API & Dashboard Service",
-                    icon = Icons.Rounded.Public,
-                    isRunning = isHttpServerRunning,
-                    portOrUrl = "Port $httpPort (PIN: $httpPin)"
-                ),
-                ServiceControlItem(
-                    id = "ssh",
-                    name = "SSH / SFTP Server",
-                    subtitle = "Secure Remote Terminal Access",
-                    icon = Icons.Rounded.Terminal,
-                    isRunning = ssh.isRunning,
-                    portOrUrl = "Port ${ssh.port}"
-                ),
-                ServiceControlItem(
-                    id = "cloudflare",
-                    name = "Cloudflare Tunnel",
-                    subtitle = "Public HTTPS Zero-Trust Domain",
-                    icon = Icons.Rounded.Cloud,
-                    isRunning = tunnel.cloudflareActive,
-                    portOrUrl = tunnel.cloudflareUrl
-                ),
-                ServiceControlItem(
-                    id = "tailscale",
-                    name = "Tailscale VPN",
-                    subtitle = "Mesh VPN Network Connector",
-                    icon = Icons.Rounded.VpnKey,
-                    isRunning = tunnel.tailscaleConnected,
-                    portOrUrl = tunnel.tailscaleIp
-                ),
-                ServiceControlItem(
-                    id = "alpine",
-                    name = "Alpine Linux Proot",
-                    subtitle = "Chrooted Linux Environment",
-                    icon = Icons.Rounded.Layers,
-                    isRunning = alpine.isRunning,
-                    portOrUrl = "${alpine.version} (${alpine.installedPackageCount} pkgs)"
-                )
-            )
+            val list = listOf(ServiceControlItem(
+                id = "hearth_http",
+                name = "Hearth Dashboard & API",
+                subtitle = "PIN-protected local web dashboard and JSON API",
+                icon = Icons.Rounded.Public,
+                isRunning = isHttpServerRunning,
+                portOrUrl = "Port $httpPort"
+            ))
             _services.value = list
         } catch (e: Exception) {
             e.printStackTrace()

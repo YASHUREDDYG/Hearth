@@ -2,6 +2,7 @@ package app.hearth.core
 
 import android.content.Context
 import app.hearth.core.root.RootShellManager
+import app.hearth.core.privilege.PrivilegeManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import dagger.Binds
 import dagger.Module
@@ -28,5 +29,12 @@ abstract class AppModule {
         @Provides
         @Singleton
         fun provideRootShellManager(): RootShellManager = RootShellManager()
+
+        @Provides
+        @Singleton
+        fun providePrivilegeManager(
+            @ApplicationContext context: Context,
+            rootShellManager: RootShellManager
+        ): PrivilegeManager = PrivilegeManager(context, rootShellManager)
     }
 }

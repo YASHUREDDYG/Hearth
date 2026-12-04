@@ -46,6 +46,8 @@ class HearthServerService : Service() {
     @Inject
     lateinit var tunnelManager: TunnelManager
 
+    @Inject lateinit var site: app.hearth.server.manager.FolderSite
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -185,6 +187,7 @@ class HearthServerService : Service() {
                 false
             }
 
+            if (success) site.resume()
             val boundPort = httpServer.port
             val ip = try { telemetryManager.getLatestTelemetry().deviceIp } catch (_: Throwable) { "127.0.0.1" }
             val pin = httpServer.sessionPin
@@ -199,7 +202,7 @@ class HearthServerService : Service() {
             )
 
             try {
-                val broadcastIntent = Intent(HearthServerState.ACTION_STATE_CHANGED).apply {
+                val broadcastIntent = Intent(HearthServerState.ACTION_STATE_CHANGED).setPackage(packageName).apply {
                     putExtra("isRunning", success)
                     putExtra("activeUrl", activeUrl)
                     putExtra("activePin", pin)
@@ -220,15 +223,6 @@ class HearthServerService : Service() {
                 e.printStackTrace()
             }
 
-            // Auto-Start Global HTTPS Tunnel on server launch
-            try {
-                if (success && !tunnelManager.tunnelStatus.value.isActive) {
-                    val url = tunnelManager.startGlobalTunnel()
-                    multiNodeNetworkManager.updateGlobalRelayState(true, url)
-                }
-            } catch (e: Throwable) {
-                e.printStackTrace()
-            }
         }
 
         // Observe global tunnel status and update multiNodeNetworkManager state
@@ -358,6 +352,7 @@ class HearthServerService : Service() {
     }
 
     private fun stopServerStateAndBroadcast() {
+        site.pause()
         try {
             mdnsDiscovery.unregisterService()
             multiNodeNetworkManager.updateMdnsState(false)
@@ -378,7 +373,7 @@ class HearthServerService : Service() {
         )
 
         try {
-            val broadcastIntent = Intent(HearthServerState.ACTION_STATE_CHANGED).apply {
+            val broadcastIntent = Intent(HearthServerState.ACTION_STATE_CHANGED).setPackage(packageName).apply {
                 putExtra("isRunning", false)
                 putExtra("activeUrl", "")
                 putExtra("activePin", httpServer.sessionPin)

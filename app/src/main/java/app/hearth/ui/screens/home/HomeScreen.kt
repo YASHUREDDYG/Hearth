@@ -233,58 +233,10 @@ fun HomeScreenContent(
 
             item {
                 Text(
-                    text = "HOME SERVICES",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
+                    text = "No media, smart-home, or family storage services are configured on this device yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary
                 )
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    FamilyAppTile(
-                        title = "Media Center",
-                        subtitle = "Stream Movies & Audio",
-                        icon = Icons.Rounded.Tv,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        onColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    FamilyAppTile(
-                        title = "Family Vault",
-                        subtitle = "Shared Photos & Docs",
-                        icon = Icons.Rounded.Folder,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        onColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    FamilyAppTile(
-                        title = "Smart Climate",
-                        subtitle = "72°F • Optimal",
-                        icon = Icons.Rounded.Thermostat,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        onColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    FamilyAppTile(
-                        title = "Lighting",
-                        subtitle = "4 Active Scenes",
-                        icon = Icons.Rounded.Lightbulb,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        onColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
         }
     }
@@ -295,11 +247,15 @@ fun BentoHardwareGrid(
     telemetry: SystemTelemetry,
     batteryState: BatteryThermalState
 ) {
-    val cpuPercent = (telemetry.uptimeMs % 30) + 14.2f
-    val ramUsedGb = ((telemetry.ramTotalBytes - telemetry.ramAvailableBytes) / (1024f * 1024f * 1024f))
-    val ramTotalGb = if (telemetry.ramTotalBytes > 0) (telemetry.ramTotalBytes / (1024f * 1024f * 1024f)) else 8.0f
-    val storageUsedGb = ((telemetry.totalStorageBytes - telemetry.usableStorageBytes) / (1024f * 1024f * 1024f))
-    val storageTotalGb = if (telemetry.totalStorageBytes > 0) (telemetry.totalStorageBytes / (1024f * 1024f * 1024f)) else 128.0f
+    val gib = 1024f * 1024f * 1024f
+    val hasRam = telemetry.ramTotalBytes > 0 && telemetry.ramAvailableBytes >= 0
+    val ramUsedGb = if (hasRam) ((telemetry.ramTotalBytes - telemetry.ramAvailableBytes).coerceAtLeast(0L) / gib) else 0f
+    val ramTotalGb = if (hasRam) telemetry.ramTotalBytes / gib else 0f
+    val hasStorage = telemetry.totalStorageBytes > 0 && telemetry.usableStorageBytes >= 0
+    val storageUsedGb = if (hasStorage) ((telemetry.totalStorageBytes - telemetry.usableStorageBytes).coerceAtLeast(0L) / gib) else 0f
+    val storageTotalGb = if (hasStorage) telemetry.totalStorageBytes / gib else 0f
+    val uptimeSeconds = (telemetry.uptimeMs / 1000L).coerceAtLeast(0L)
+    val uptimeLabel = "${uptimeSeconds / 3600}h ${(uptimeSeconds % 3600) / 60}m"
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
@@ -308,19 +264,19 @@ fun BentoHardwareGrid(
         ) {
             BentoTile(
                 modifier = Modifier.weight(1f),
-                title = "CPU Utilization",
-                value = "%.1f%%".format(cpuPercent),
-                subtitle = "8 Cores Active",
+                title = "Device Uptime",
+                value = uptimeLabel,
+                subtitle = "Since last restart",
                 icon = Icons.Rounded.Memory,
-                progress = cpuPercent / 100f
+                progress = 0f
             )
             BentoTile(
                 modifier = Modifier.weight(1f),
                 title = "RAM Memory",
-                value = "%.1f GB".format(ramUsedGb),
-                subtitle = "of %.1f GB total".format(ramTotalGb),
+                value = if (hasRam) "%.1f GB".format(ramUsedGb) else "Unavailable",
+                subtitle = if (hasRam) "of %.1f GB total".format(ramTotalGb) else "Memory telemetry unavailable",
                 icon = Icons.Rounded.PieChart,
-                progress = (ramUsedGb / ramTotalGb).coerceIn(0f, 1f)
+                progress = if (hasRam && ramTotalGb > 0f) (ramUsedGb / ramTotalGb).coerceIn(0f, 1f) else 0f
             )
         }
 
@@ -331,19 +287,19 @@ fun BentoHardwareGrid(
             BentoTile(
                 modifier = Modifier.weight(1f),
                 title = "Temperature",
-                value = "%.1f°C".format(batteryState.temperatureCelsius),
-                subtitle = if (batteryState.isThermalThrottling) "Throttling Active" else "Optimal Range",
+                value = if (batteryState.temperatureCelsius >= 0f) "%.1f°C".format(batteryState.temperatureCelsius) else "Unavailable",
+                subtitle = if (batteryState.temperatureCelsius < 0f) "Battery temperature unavailable" else "Hearth does not control CPU throttling",
                 icon = Icons.Rounded.Thermostat,
-                progress = (batteryState.temperatureCelsius / 60.0f).coerceIn(0f, 1f),
+                progress = if (batteryState.temperatureCelsius >= 0f) (batteryState.temperatureCelsius / 60.0f).coerceIn(0f, 1f) else 0f,
                 accentColor = if (batteryState.temperatureCelsius > 45.0f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
             BentoTile(
                 modifier = Modifier.weight(1f),
                 title = "Usable Storage",
-                value = "%.1f GB".format(storageUsedGb),
-                subtitle = "of %.1f GB total".format(storageTotalGb),
+                value = if (hasStorage) "%.1f GB".format(storageUsedGb) else "Unavailable",
+                subtitle = if (hasStorage) "of %.1f GB total".format(storageTotalGb) else "Storage telemetry unavailable",
                 icon = Icons.Rounded.SdCard,
-                progress = (storageUsedGb / storageTotalGb).coerceIn(0f, 1f)
+                progress = if (hasStorage && storageTotalGb > 0f) (storageUsedGb / storageTotalGb).coerceIn(0f, 1f) else 0f
             )
         }
     }
@@ -455,11 +411,12 @@ fun TemplateCard(
     onToggle: () -> Unit
 ) {
     val isInstalled = template.status == TemplateStatus.INSTALLED
+    val isUnavailable = template.status == TemplateStatus.UNAVAILABLE
 
     HearthCard(
         modifier = Modifier
             .width(210.dp)
-            .height(190.dp)
+            .heightIn(min = 190.dp)
     ) {
         Column(
             modifier = Modifier
@@ -479,7 +436,7 @@ fun TemplateCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                     HearthChip(
-                        text = if (isInstalled) "Installed" else "Available",
+                        text = if (isInstalled) "Installed" else if (isUnavailable) "Unavailable" else "Available",
                         containerColor = if (isInstalled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = if (isInstalled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -517,16 +474,17 @@ fun TemplateCard(
 
                 Button(
                     onClick = onToggle,
+                    enabled = template.status != TemplateStatus.UNAVAILABLE,
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    modifier = Modifier.height(30.dp),
+                    modifier = Modifier.heightIn(min = 30.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isInstalled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
                         contentColor = if (isInstalled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     Text(
-                        text = if (isInstalled) "Stop" else "1-Tap Deploy",
+                        text = if (isInstalled) "Stop" else if (isUnavailable) "Unavailable" else "1-Tap Deploy",
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
@@ -619,7 +577,7 @@ fun SnapshotVaultCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Create Instant System Snapshot", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                Text("Create local Hearth data snapshot", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
             }
         }
     }
@@ -644,7 +602,7 @@ fun FamilyWelcomeCard() {
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Hearth Hub Online",
+                    text = "Family services unavailable",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold
@@ -654,7 +612,7 @@ fun FamilyWelcomeCard() {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "All family services are operational. Access shared files, stream media, or manage home lighting.",
+                text = "This build has no media, photo storage, or smart-home integrations configured.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
             )
@@ -673,7 +631,7 @@ fun FamilyAppTile(
 ) {
     Box(
         modifier = modifier
-            .height(120.dp)
+            .heightIn(min = 120.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(color)
             .padding(14.dp),

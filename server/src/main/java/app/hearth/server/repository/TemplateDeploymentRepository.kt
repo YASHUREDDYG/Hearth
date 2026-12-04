@@ -16,9 +16,7 @@ class TemplateDeploymentRepository @Inject constructor() {
     val templates: StateFlow<List<AppTemplate>> = _templates.asStateFlow()
 
     fun deployTemplate(templateId: String) {
-        updateTemplateStatus(templateId, TemplateStatus.DEPLOYING)
-        // Instant simulation transition to INSTALLED
-        updateTemplateStatus(templateId, TemplateStatus.INSTALLED)
+        updateTemplateStatus(templateId, TemplateStatus.UNAVAILABLE)
     }
 
     fun uninstallTemplate(templateId: String) {
@@ -29,7 +27,7 @@ class TemplateDeploymentRepository @Inject constructor() {
         val current = _templates.value.find { it.id == templateId } ?: return
         if (current.status == TemplateStatus.INSTALLED) {
             uninstallTemplate(templateId)
-        } else {
+        } else if (current.status != TemplateStatus.UNAVAILABLE) {
             deployTemplate(templateId)
         }
     }

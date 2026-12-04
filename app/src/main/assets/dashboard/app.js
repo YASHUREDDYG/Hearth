@@ -1,8 +1,7 @@
 /**
  * HEARTH CLEAN-ROOM DASHBOARD INTERACTIVE SCRIPT
- * Implements Web PIN Login (/api/login), Real-time Telemetry,
- * Firebase-Alternative REST Database Inspector (/api/db/*),
- * AI Chat Engine, and Interactive Shell Terminal.
+ * Implements Hearth PIN login, live telemetry, local database CRUD,
+ * service availability, and the restricted Android diagnostic terminal.
  */
 
 (function () {
@@ -15,35 +14,23 @@
     theme: localStorage.getItem('hearth-theme') || 'light',
     activeView: 'home',
     sidebarExpanded: true,
-    csrfToken: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || 'default_csrf_token',
     token: localStorage.getItem('hearth_session_token') || '',
-    pin: localStorage.getItem('hearth_session_pin') || '',
-    deviceIp: '192.168.1.100',
+    deviceIp: 'Unavailable',
     port: 8080,
-    activeCollection: 'devices',
-    gauges: {
-      battery: { value: 78, waveOffset: 0 },
-      storage: { value: 36, waveOffset: 0.5 }
-    },
-    pulseData: {
-      cpu: Array(30).fill(18),
-      memory: Array(30).fill(42)
-    }
+    activeCollection: ''
   };
 
   // --------------------------------------------------------------------------
   // 2. SECURE FETCH WRAPPER (Auth Headers & 401 Handling)
   // --------------------------------------------------------------------------
   async function secureFetch(url, options = {}) {
-    const authHeaderValue = state.token || state.pin;
     const defaultHeaders = {
       'Content-Type': 'application/json',
-      'X-CSRF-Token': state.csrfToken,
       'X-Requested-With': 'XMLHttpRequest'
     };
 
-    if (authHeaderValue) {
-      defaultHeaders['X-Hearth-Auth'] = authHeaderValue;
+    if (state.token) {
+      defaultHeaders['X-Hearth-Auth'] = state.token;
     }
 
     const mergedOptions = {
@@ -58,6 +45,8 @@
       const response = await fetch(url, mergedOptions);
       if ((response.status === 401 || response.status === 403) && !url.includes('/api/login')) {
         console.warn('[Hearth Auth] Session unauthorized or expired. Opening login overlay.');
+        state.token = '';
+        localStorage.removeItem('hearth_session_token');
         showLoginOverlay();
       }
       return response;
@@ -67,7 +56,105 @@
     }
   }
 
+  async function refreshModels() {
+    if (!state.token) return;
+    try {
+      const response = await secureFetch('/api/ai/models');
+      if (!response.ok) return;
+      const data = await response.json();
+      const root = document.getElementById('ai-models');
+      root.replaceChildren();
+      for (const model of data.models) {
+        const row = document.createElement('div');
+        const title = document.createElement('span');
+        title.textContent = model.name + ' · ' + Math.round(model.bytes / 1000000) + ' MB ';
+        row.append(title);
+        for (const action of ['select', 'download']) {
+          const button = document.createElement('button');
+          button.textContent = action === 'select' ? (data.selected === model.id ? 'Selected' : 'Use model') : (model.installed ? 'Installed' : 'Download to phone');
+          button.disabled = action === 'select' ? data.selected === model.id : model.installed || Boolean(data.downloading);
+          button.onclick = async () => {
+            button.disabled = true;
+            try {
+              const response = await secureFetch('/api/ai/models', {method:'POST', body:JSON.stringify({id:model.id, action})});
+              const result = await response.json();
+              if (!response.ok) throw new Error(result.error || 'Request failed');
+              await refreshModels();
+            } catch (error) { document.getElementById('ai-download-status').textContent = error.message; button.disabled = false; }
+          };
+          row.append(button);
+        }
+        root.append(row);
+      }
+      document.getElementById('ai-download-status').textContent = data.error ||
+        (data.downloading ? 'Downloading ' + data.downloading + ' to phone: ' + Math.round((data.progress || 0) * 100) + '%' : 'Phone folder: ' + data.folder);
+    } catch { /* Next poll retries after a connection interruption. */ }
+  }
+  setInterval(() => { if (state.activeView === 'ai') refreshModels(); }, 2000);
+  async function refreshNetworkAi() {
+    if (!state.token) return;
+    try {
+      const response = await secureFetch('/api/ai/network');
+      const data = await response.json();
+      document.getElementById('network-ai-enabled').checked = Boolean(data.enabled);
+      document.getElementById('network-ai-endpoint').value = data.endpoint || '';
+      document.getElementById('network-ai-model').value = data.model || '';
+      document.getElementById('network-ai-status').textContent = data.enabled ? 'Enabled' : 'Local AI mode';
+    } catch { /* retry when the AI view is opened again */ }
+  }
+  document.getElementById('network-ai-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const status = document.getElementById('network-ai-status');
+    try {
+      const response = await secureFetch('/api/ai/network', {method:'POST', body:JSON.stringify({
+        enabled: document.getElementById('network-ai-enabled').checked,
+        endpoint: document.getElementById('network-ai-endpoint').value,
+        model: document.getElementById('network-ai-model').value,
+        apiKey: document.getElementById('network-ai-key').value
+      })});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save network AI settings');
+      status.textContent = result.enabled ? 'Network AI enabled' : 'Local AI mode enabled';
+      document.getElementById('network-ai-key').value = '';
+    } catch (error) { status.textContent = error.message; }
+  });
+  setInterval(() => { if (state.activeView === 'ai') refreshNetworkAi(); }, 5000);
   window.secureFetch = secureFetch;
+  async function changeWebsite(method) {
+    const output = document.getElementById('site-status');
+    try {
+      const options = {method};
+      if (method === 'PUT') options.body = JSON.stringify({html: document.getElementById('site-html').value});
+      const response = await secureFetch('/api/website', options);
+      const result = await response.json();
+      output.textContent = result.error || result.status || 'Request failed';
+      if (result.running) {
+        const link = document.createElement('a');
+        const url = new URL(location.origin);
+        url.port = '8088';
+        link.href = url.href;
+        link.textContent = 'Open site';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        output.append(' ', link);
+      }
+    } catch { output.textContent = 'Could not connect to Hearth.'; }
+  }
+  document.getElementById('website-form')?.addEventListener('submit', e => { e.preventDefault(); changeWebsite('PUT'); });
+  document.getElementById('stop-site')?.addEventListener('click', () => changeWebsite('DELETE'));
+  document.getElementById('local-chat-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button');
+    const answer = document.getElementById('local-answer');
+    button.disabled = true;
+    answer.textContent = 'Generating…';
+    try {
+      const response = await secureFetch('/api/ai/chat', {method: 'POST', body: JSON.stringify({prompt: document.getElementById('local-prompt').value})});
+      const result = await response.json();
+      answer.textContent = result.answer || result.error || 'Request failed.';
+    } catch { answer.textContent = 'Could not connect to Hearth.'; }
+    finally { button.disabled = false; }
+  });
 
   // --------------------------------------------------------------------------
   // 3. LOGIN & AUTHENTICATION OVERLAY
@@ -104,9 +191,7 @@
 
       if (res.ok && data.success) {
         state.token = data.token;
-        state.pin = data.pin || pin;
         localStorage.setItem('hearth_session_token', data.token);
-        localStorage.setItem('hearth_session_pin', state.pin);
 
         hideLoginOverlay();
         loginPinInput.value = '';
@@ -127,9 +212,7 @@
 
   logoutBtn?.addEventListener('click', () => {
     localStorage.removeItem('hearth_session_token');
-    localStorage.removeItem('hearth_session_pin');
     state.token = '';
-    state.pin = '';
     showLoginOverlay();
   });
 
@@ -221,8 +304,7 @@
       if (!res.ok) return;
 
       const data = await res.json();
-      state.deviceIp = data.deviceIp || state.deviceIp;
-      state.pin = data.sessionPin || state.pin;
+      state.deviceIp = data.deviceIp || 'Unavailable';
 
       const batEl = document.getElementById('battery-value');
       const tempEl = document.getElementById('temp-value');
@@ -233,24 +315,30 @@
       const headerUptime = document.getElementById('header-uptime');
       const sidebarIp = document.getElementById('sidebar-ip');
       const sidebarPin = document.getElementById('sidebar-pin');
+      const sessionBadge = document.getElementById('session-badge');
 
-      if (batEl) batEl.textContent = `${data.batteryLevel}%`;
-      if (tempEl) tempEl.textContent = `${data.temperatureCelsius.toFixed(1)}°C`;
+      if (batEl) batEl.textContent = Number.isFinite(data.batteryLevel) && data.batteryLevel >= 0 ? `${data.batteryLevel}%` : 'Unavailable';
+      if (tempEl) tempEl.textContent = Number.isFinite(data.temperatureCelsius) ? `${data.temperatureCelsius.toFixed(1)}°C` : 'Unavailable';
 
-      const usableGb = (data.usableStorageBytes / (1024 * 1024 * 1024)).toFixed(1);
-      const totalGb = (data.totalStorageBytes / (1024 * 1024 * 1024)).toFixed(1);
+      const hasStorage = Number.isFinite(data.totalStorageBytes) && data.totalStorageBytes > 0 && Number.isFinite(data.usableStorageBytes);
+      const usableGb = hasStorage ? (data.usableStorageBytes / (1024 * 1024 * 1024)).toFixed(1) : '--';
+      const totalGb = hasStorage ? (data.totalStorageBytes / (1024 * 1024 * 1024)).toFixed(1) : '--';
 
       if (storageEl) storageEl.textContent = `${usableGb} GB`;
       if (storageTotalEl) storageTotalEl.textContent = `of ${totalGb} GB total`;
 
-      if (ipEl) ipEl.textContent = data.deviceIp || '192.168.1.100';
-      if (pinEl) pinEl.textContent = `Session PIN: ${data.sessionPin || '******'}`;
-      if (headerUptime) headerUptime.textContent = `Server: ${data.serverStatus || 'RUNNING'}`;
+      if (ipEl) ipEl.textContent = data.deviceIp || 'Unavailable';
+      if (pinEl) pinEl.textContent = 'PIN required at sign in';
+      if (headerUptime) headerUptime.textContent = `Server: ${data.serverStatus || 'Unknown'}`;
+      if (sessionBadge) {
+        const running = data.serverStatus === 'RUNNING';
+        sessionBadge.textContent = running ? 'Online' : 'Offline';
+        sessionBadge.classList.toggle('success', running);
+      }
 
-      if (sidebarIp) sidebarIp.textContent = `IP: ${data.deviceIp || '192.168.1.100'}`;
-      if (sidebarPin) sidebarPin.textContent = `PIN: ${data.sessionPin || '******'}`;
+      if (sidebarIp) sidebarIp.textContent = `IP: ${data.deviceIp || 'Unavailable'}`;
+      if (sidebarPin) sidebarPin.textContent = 'PIN: hidden';
 
-      state.gauges.battery.value = data.batteryLevel || 78;
 
       hideLoginOverlay();
     } catch (e) {
@@ -288,7 +376,9 @@
             const btn = document.createElement('button');
             btn.className = `db-col-btn ${col === state.activeCollection ? 'active' : ''}`;
             btn.type = 'button';
-            btn.innerHTML = `<span>📂 ${col}</span>`;
+            const label = document.createElement('span');
+            label.textContent = `📂 ${col}`;
+            btn.appendChild(label);
             btn.addEventListener('click', () => {
               state.activeCollection = col;
               fetchDbCollections();
@@ -317,7 +407,7 @@
     updateApiCodeSnippet(collectionName);
 
     try {
-      const res = await secureFetch(`/api/db/${collectionName}`);
+      const res = await secureFetch(`/api/db/${encodeURIComponent(collectionName)}`);
       if (!res.ok) return;
 
       const docs = await res.json();
@@ -327,7 +417,10 @@
       if (dbDocumentsList) {
         dbDocumentsList.innerHTML = '';
         if (!docs || docs.length === 0) {
-          dbDocumentsList.innerHTML = `<span style="color:#706E6B; font-size:13px;">No documents in '${collectionName}'. Use the form below to insert one.</span>`;
+          const emptyMessage = document.createElement('span');
+          emptyMessage.style.cssText = 'color:#706E6B; font-size:13px;';
+          emptyMessage.textContent = `No documents in '${collectionName}'. Use the form below to insert one.`;
+          dbDocumentsList.appendChild(emptyMessage);
         } else {
           docs.forEach(doc => {
             const card = document.createElement('div');
@@ -336,15 +429,23 @@
             const docId = doc.id || doc._id || 'unknown';
             const jsonStr = JSON.stringify(doc, null, 2);
 
-            card.innerHTML = `
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <strong style="font-family:monospace; color:#C96442; font-size:12px;">ID: ${docId}</strong>
-                <button class="button button-pill button-secondary delete-doc-btn" style="padding:2px 8px; font-size:11px;">Delete</button>
-              </div>
-              <pre style="margin:0; font-size:11px; font-family:monospace; white-space:pre-wrap; max-height:100px; overflow-y:auto; color:var(--text-primary);">${jsonStr}</pre>
-            `;
+            const header = document.createElement('div');
+            header.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;';
+            const idLabel = document.createElement('strong');
+            idLabel.style.cssText = 'font-family:monospace; color:#C96442; font-size:12px;';
+            idLabel.textContent = `ID: ${docId}`;
+            const deleteButton = document.createElement('button');
+            deleteButton.className = 'button button-pill button-secondary';
+            deleteButton.style.cssText = 'padding:2px 8px; font-size:11px;';
+            deleteButton.type = 'button';
+            deleteButton.textContent = 'Delete';
+            header.append(idLabel, deleteButton);
+            const pre = document.createElement('pre');
+            pre.style.cssText = 'margin:0; font-size:11px; font-family:monospace; white-space:pre-wrap; max-height:100px; overflow-y:auto; color:var(--text-primary);';
+            pre.textContent = jsonStr;
+            card.append(header, pre);
 
-            card.querySelector('.delete-doc-btn')?.addEventListener('click', () => {
+            deleteButton.addEventListener('click', () => {
               deleteDbDocument(collectionName, docId);
             });
 
@@ -359,7 +460,7 @@
 
   async function deleteDbDocument(collectionName, docId) {
     try {
-      const res = await secureFetch(`/api/db/${collectionName}/${docId}`, { method: 'DELETE' });
+      const res = await secureFetch(`/api/db/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`, { method: 'DELETE' });
       if (res.ok) {
         fetchDbDocuments(collectionName);
         fetchDbCollections();
@@ -384,7 +485,7 @@
     }
 
     try {
-      const res = await secureFetch(`/api/db/${col}`, {
+      const res = await secureFetch(`/api/db/${encodeURIComponent(col)}`, {
         method: 'POST',
         body: jsonText
       });
@@ -410,7 +511,7 @@
       dbSnippetText.textContent = `// Fetch Collection documents over REST
 fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
   headers: {
-    'X-Hearth-Auth': '${state.pin || 'YOUR_SESSION_PIN'}'
+    'X-Hearth-Auth': 'YOUR_SESSION_TOKEN'
   }
 })
   .then(res => res.json())
@@ -438,14 +539,22 @@ fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
         card.className = 'space-card';
         const isRunning = svc.isRunning;
 
-        card.innerHTML = `
-          <div class="space-header">
-            <span class="space-icon">🖥️</span>
-            <span class="pill-badge ${isRunning ? 'success' : ''}">${isRunning ? 'RUNNING' : 'OFFLINE'}</span>
-          </div>
-          <h3 class="space-title">${svc.name}</h3>
-          <p class="space-meta">${svc.version ? 'Version: ' + svc.version : 'Port: ' + (svc.port || 8080)}</p>
-        `;
+        const header = document.createElement('div');
+        header.className = 'space-header';
+        const icon = document.createElement('span');
+        icon.className = 'space-icon';
+        icon.textContent = '🖥️';
+        const status = document.createElement('span');
+        status.className = `pill-badge ${isRunning ? 'success' : ''}`;
+        status.textContent = isRunning ? 'RUNNING' : 'OFFLINE';
+        header.append(icon, status);
+        const title = document.createElement('h3');
+        title.className = 'space-title';
+        title.textContent = svc.name || 'Unnamed service';
+        const meta = document.createElement('p');
+        meta.className = 'space-meta';
+        meta.textContent = svc.version ? `Version: ${svc.version}` : `Port: ${svc.port || 'Unavailable'}`;
+        card.append(header, title, meta);
         container.appendChild(card);
       });
     } catch (e) {
@@ -454,53 +563,7 @@ fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
   }
 
   // --------------------------------------------------------------------------
-  // 9. AI CHAT HANDLER (/api/ai/chat)
-  // --------------------------------------------------------------------------
-  const aiForm = document.getElementById('ai-chat-form');
-  const aiInput = document.getElementById('ai-chat-input');
-  const aiMessages = document.getElementById('ai-messages');
-
-  aiForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const promptText = aiInput?.value.trim();
-    if (!promptText) return;
-
-    const userDiv = document.createElement('div');
-    userDiv.className = 'ai-msg user';
-    userDiv.style.cssText = 'background:#C96442; color:#FFFFFF; padding:12px; border-radius:12px; margin-bottom:10px; margin-left:20px;';
-    userDiv.innerHTML = `<strong>You:</strong> <p>${escapeHtml(promptText)}</p>`;
-    aiMessages?.appendChild(userDiv);
-
-    aiInput.value = '';
-    if (aiMessages) aiMessages.scrollTop = aiMessages.scrollHeight;
-
-    const botDiv = document.createElement('div');
-    botDiv.className = 'ai-msg assistant';
-    botDiv.style.cssText = 'background:#FFFFFF; border:1px solid #E6E3D8; padding:12px; border-radius:12px; margin-bottom:10px;';
-    botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong> <p>Thinking...</p>`;
-    aiMessages?.appendChild(botDiv);
-
-    try {
-      const res = await secureFetch('/api/ai/chat', {
-        method: 'POST',
-        body: JSON.stringify({ prompt: promptText })
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong> <p>${escapeHtml(data.response || 'No response')}</p>`;
-      } else {
-        botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong> <p>Error generating AI response.</p>`;
-      }
-    } catch (err) {
-      botDiv.innerHTML = `<strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong> <p>Network error connecting to Hearth AI.</p>`;
-    }
-
-    if (aiMessages) aiMessages.scrollTop = aiMessages.scrollHeight;
-  });
-
-  // --------------------------------------------------------------------------
-  // 10. ALPINE CONSOLE TERMINAL HANDLER (/api/terminal/exec)
+  // 9. ANDROID HOST DIAGNOSTIC TERMINAL (/api/terminal/exec)
   // --------------------------------------------------------------------------
   const alpineForm = document.getElementById('alpine-term-form');
   const alpineInput = document.getElementById('alpine-term-input');
@@ -513,7 +576,7 @@ fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
 
     const cmdLine = document.createElement('div');
     cmdLine.style.color = '#4CAF50';
-    cmdLine.textContent = `root@hearth-alpine:~# ${cmd}`;
+    cmdLine.textContent = `hearth$ ${cmd}`;
     alpineOutput?.appendChild(cmdLine);
 
     alpineInput.value = '';
@@ -545,12 +608,8 @@ fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
     if (alpineOutput) alpineOutput.scrollTop = alpineOutput.scrollHeight;
   });
 
-  function escapeHtml(text) {
-    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
   // --------------------------------------------------------------------------
-  // 11. INITIALIZATION & REFRESH LOOPS
+  // 10. INITIALIZATION & REFRESH LOOPS
   // --------------------------------------------------------------------------
   function loadDashboardData() {
     fetchStatus();
@@ -561,7 +620,7 @@ fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
   document.getElementById('refresh-telemetry-btn')?.addEventListener('click', fetchStatus);
 
   // Initial check
-  if (!state.token && !state.pin) {
+  if (!state.token) {
     showLoginOverlay();
   } else {
     loadDashboardData();

@@ -60,10 +60,10 @@ fun TerminalScreenContent(
 
     val quickCommands = listOf(
         "neofetch",
-        "top",
+        "uptime",
         "df -h",
         "ip addr",
-        "sshd restart",
+        "uname -a",
         "id",
         "free -m",
         "cat /proc/meminfo"
@@ -206,7 +206,7 @@ fun TerminalScreenContent(
                 ) {
                     item {
                         Text(
-                            text = if (useRoot) "root@hearth:~# systemctl status hearth" else "user@hearth:~$ hearth-cli status",
+                            text = if (useRoot) "Diagnostics · root requested" else "Diagnostics · standard access",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 13.sp,

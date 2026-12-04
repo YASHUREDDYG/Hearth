@@ -21,12 +21,16 @@ class AiViewModel @Inject constructor(
     val activeModel: StateFlow<AiModelInfo> = aiEngine.activeModel
     val availableModels: StateFlow<List<AiModelInfo>> = aiEngine.availableModels
 
-    private val _messages = MutableStateFlow<List<AiChatMessage>>(
-        listOf(
-            AiChatMessage(role = AiRole.SYSTEM, text = "You are Hearth AI, a warm paper server assistant."),
-            AiChatMessage(role = AiRole.ASSISTANT, text = "Hello! I am Hearth AI, running on-device. How can I assist you with your Alpine container, SSH server, or automated routines today?")
-        )
-    )
+    val progress = aiEngine.downloadProgress.asStateFlow()
+    private val _messages = MutableStateFlow<List<AiChatMessage>>(emptyList())
+    fun download() {
+        viewModelScope.launch {
+            try { aiEngine.downloadModel(activeModel.value.id).collect {} }
+            catch (e: Exception) {
+                _messages.value += AiChatMessage(role = AiRole.ASSISTANT, text = e.localizedMessage ?: "Download failed")
+            }
+        }
+    }
     val messages: StateFlow<List<AiChatMessage>> = _messages.asStateFlow()
 
     private val _isGenerating = MutableStateFlow(false)
@@ -35,6 +39,7 @@ class AiViewModel @Inject constructor(
     fun selectModel(modelId: String) {
         try {
             aiEngine.selectModel(modelId)
+            _messages.value = emptyList()
         } catch (e: Throwable) {
             e.printStackTrace()
         }
@@ -80,9 +85,7 @@ class AiViewModel @Inject constructor(
     fun clearChat() {
         try {
             aiEngine.clearChat()
-            _messages.value = listOf(
-                AiChatMessage(role = AiRole.SYSTEM, text = "You are Hearth AI, a warm paper server assistant.")
-            )
+            _messages.value = emptyList()
         } catch (e: Throwable) {
             e.printStackTrace()
         }

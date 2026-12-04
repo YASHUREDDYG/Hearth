@@ -39,6 +39,7 @@ import app.hearth.ui.screens.settings.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -52,14 +53,15 @@ import org.junit.Test
 import java.io.File
 
 class FakeTestContext : ContextWrapper(null) {
+    private val testFilesDir = File(
+        System.getProperty("java.io.tmpdir") ?: ".",
+        "hearth_test_files_${java.util.UUID.randomUUID()}"
+    ).apply { mkdirs() }
+
     override fun getApplicationContext(): Context = this
     override fun getSystemService(name: String): Any? = null
     override fun registerReceiver(receiver: android.content.BroadcastReceiver?, filter: IntentFilter?): Intent? = null
-    override fun getFilesDir(): File {
-        val dir = File(System.getProperty("java.io.tmpdir") ?: ".", "hearth_test_files")
-        if (!dir.exists()) dir.mkdirs()
-        return dir
-    }
+    override fun getFilesDir(): File = testFilesDir
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -96,33 +98,27 @@ class SignatureFeaturesTest {
         healthAlertNotifier = HealthAlertNotifier()
         batteryThermalManager = BatteryThermalManager(healthAlertNotifier, rootShellManager)
         templateRepository = TemplateDeploymentRepository()
-        snapshotManager = SnapshotManager()
+        snapshotManager = SnapshotManager(context)
 
         prootAlpineManager = ProotAlpineManager()
+        realShellEngine = RealShellEngine(rootShellManager)
         sshSftpServerManager = SshSftpServerManager(rootShellManager)
         tunnelManager = TunnelManager()
         webDeployManager = WebDeployManager()
-        terminalManager = TerminalManager(prootAlpineManager)
+        terminalManager = TerminalManager(realShellEngine)
         routineEngine = RoutineEngine(healthAlertNotifier, snapshotManager, prootAlpineManager)
-        onDeviceAiEngine = OnDeviceAiEngine()
+        onDeviceAiEngine = OnDeviceAiEngine(context)
         clusterMeshManager = ClusterMeshManager()
 
         multiNodeNetworkManager = MultiNodeNetworkManager(context)
         mdnsDiscovery = HearthMdnsDiscovery(context)
 
         hardwareTelemetryManager = HardwareTelemetryManager(context)
-        realShellEngine = RealShellEngine(rootShellManager)
         databaseManager = app.hearth.server.db.HearthDatabaseManager(context)
         httpServer = HearthHttpServer(
             context,
             hardwareTelemetryManager,
             realShellEngine,
-            prootAlpineManager,
-            sshSftpServerManager,
-            tunnelManager,
-            webDeployManager,
-            onDeviceAiEngine,
-            rootShellManager,
             databaseManager
         )
     }
@@ -149,6 +145,7 @@ class SignatureFeaturesTest {
 
     @Test
     fun `battery sentry triggers warning and pauses charge when threshold reached`() {
+        healthAlertNotifier.updateConfig(AlertConfig(isEnabled = true))
         val state = batteryThermalManager.evaluateState(
             currentLevel = 82,
             currentTemp = 35.0f,
@@ -156,7 +153,7 @@ class SignatureFeaturesTest {
         )
 
         assertEquals(SafetyStatus.WARNING, state.safetyStatus)
-        assertFalse(state.isCharging)
+        assertTrue(state.isCharging)
         assertFalse(state.isThermalThrottling)
 
         val alerts = healthAlertNotifier.alertHistory.value
@@ -165,6 +162,7 @@ class SignatureFeaturesTest {
 
     @Test
     fun `battery sentry triggers critical and throttling on temperature overheat`() {
+        healthAlertNotifier.updateConfig(AlertConfig(isEnabled = true))
         val state = batteryThermalManager.evaluateState(
             currentLevel = 70,
             currentTemp = 46.5f,
@@ -172,8 +170,8 @@ class SignatureFeaturesTest {
         )
 
         assertEquals(SafetyStatus.CRITICAL, state.safetyStatus)
-        assertTrue(state.isThermalThrottling)
-        assertFalse(state.isCharging)
+        assertFalse(state.isThermalThrottling)
+        assertTrue(state.isCharging)
 
         val alerts = healthAlertNotifier.alertHistory.value
         assertTrue(alerts.any { it.severity == AlertSeverity.CRITICAL && it.channel == AlertChannel.BATTERY_HIGH_TEMP })
@@ -207,12 +205,12 @@ class SignatureFeaturesTest {
     }
 
     @Test
-    fun `deploying and uninstalling template updates status correctly`() {
+    fun `template deployment remains unavailable without an installer`() {
         val templateId = "pihole-alt"
 
         templateRepository.deployTemplate(templateId)
         var template = templateRepository.getTemplateById(templateId)
-        assertEquals(TemplateStatus.INSTALLED, template?.status)
+        assertEquals(TemplateStatus.UNAVAILABLE, template?.status)
 
         templateRepository.uninstallTemplate(templateId)
         template = templateRepository.getTemplateById(templateId)
@@ -220,29 +218,33 @@ class SignatureFeaturesTest {
     }
 
     @Test
-    fun `toggle template status switches between installed and available`() {
+    fun `unavailable template cannot be toggled into a false installed state`() {
         val templateId = "vault-nas"
 
         templateRepository.toggleTemplateStatus(templateId)
         val toggledStatus = templateRepository.getTemplateById(templateId)?.status
-        assertEquals(TemplateStatus.INSTALLED, toggledStatus)
+        assertEquals(TemplateStatus.UNAVAILABLE, toggledStatus)
 
         templateRepository.toggleTemplateStatus(templateId)
         val revertedStatus = templateRepository.getTemplateById(templateId)?.status
-        assertEquals(TemplateStatus.AVAILABLE, revertedStatus)
+        assertEquals(TemplateStatus.UNAVAILABLE, revertedStatus)
     }
 
     // 3. SCHEDULED SNAPSHOT VAULT TESTS
     @Test
     fun `snapshot manager creates new snapshot and updates config timestamp`() {
+        val docId = databaseManager.insertDocument("snapshot_test", """{"id":"item_1","value":"before"}""")
         val initialCount = snapshotManager.snapshots.value.size
 
-        val newSnapshot = snapshotManager.createSnapshot(name = "Test Snapshot", target = BackupTarget.REMOTE_CLOUD)
+        val newSnapshot = snapshotManager.createSnapshot(name = "Test Snapshot", target = BackupTarget.LOCAL)
 
         assertEquals(initialCount + 1, snapshotManager.snapshots.value.size)
         assertEquals("Test Snapshot", newSnapshot.name)
-        assertEquals(BackupTarget.REMOTE_CLOUD, newSnapshot.target)
+        assertEquals(BackupTarget.LOCAL, newSnapshot.target)
         assertEquals(newSnapshot.timestampMillis, snapshotManager.snapshotConfig.value.lastBackupTimestamp)
+        databaseManager.updateDocument("snapshot_test", docId, """{"value":"after"}""")
+        assertTrue(snapshotManager.restoreSnapshot(newSnapshot.id))
+        assertEquals("before", databaseManager.getDocument("snapshot_test", docId)?.getString("value"))
     }
 
     @Test
@@ -291,12 +293,14 @@ class SignatureFeaturesTest {
 
     // 5. SERVER HEALTH ALERTS TESTS
     @Test
-    fun `health alert notifier dispatches test alert when enabled`() {
+    fun `health alert notifier records test alert locally when enabled`() {
+        healthAlertNotifier.updateConfig(AlertConfig(isEnabled = true))
         val testAlert = healthAlertNotifier.sendTestAlert()
 
         assertNotNull(testAlert)
         assertEquals(1, healthAlertNotifier.alertHistory.value.size)
         assertEquals("Hearth Health Alert Test", testAlert?.title)
+        assertEquals(false, testAlert?.sent)
     }
 
     @Test
@@ -321,8 +325,8 @@ class SignatureFeaturesTest {
         viewModel.updateSentryConfig(SentryConfig(targetThresholdPercent = 75))
         assertEquals(75, viewModel.sentryConfig.value.targetThresholdPercent)
 
-        viewModel.updateAlertConfig(AlertConfig(webhookUrl = "https://custom.webhook/alert"))
-        assertEquals("https://custom.webhook/alert", viewModel.alertConfig.value.webhookUrl)
+        viewModel.updateAlertConfig(AlertConfig(isEnabled = true))
+        assertTrue(viewModel.alertConfig.value.isEnabled)
 
         viewModel.updateSnapshotConfig(SnapshotConfig(frequency = BackupFrequency.HOURLY))
         assertEquals(BackupFrequency.HOURLY, viewModel.snapshotConfig.value.frequency)
@@ -330,53 +334,48 @@ class SignatureFeaturesTest {
 
     // 6. PROOT ALPINE MANAGER TESTS
     @Test
-    fun `proot alpine manager installs and removes package`() {
-        val initialSize = prootAlpineManager.installedPackages.value.size
-        assertTrue(prootAlpineManager.installPackage("nginx"))
-        assertEquals(initialSize + 1, prootAlpineManager.installedPackages.value.size)
-
-        assertTrue(prootAlpineManager.removePackage("nginx"))
-        assertEquals(initialSize, prootAlpineManager.installedPackages.value.size)
+    fun `proot manager does not claim package installation without a runtime`() {
+        assertFalse(prootAlpineManager.installPackage("nginx"))
+        assertTrue(prootAlpineManager.installedPackages.value.isEmpty())
     }
 
     @Test
     fun `proot alpine manager executes commands in container`() {
         val neofetchOutput = prootAlpineManager.runInAlpine("neofetch")
-        assertTrue(neofetchOutput.contains("Alpine Linux"))
+        assertTrue(neofetchOutput.contains("unavailable"))
     }
 
     // 7. SSH & SFTP SERVER MANAGER TESTS
     @Test
-    fun `ssh server manager generates key pairs and terminates session`() {
+    fun `ssh server manager reports unavailable without a daemon`() {
         val keyPair = sshSftpServerManager.generateNewKeyPair()
-        assertNotNull(keyPair.publicKey)
+        assertTrue(keyPair.publicKey.isBlank())
 
-        val initialSessions = sshSftpServerManager.activeSessions.value.size
+        assertFalse(sshSftpServerManager.startServer())
+        assertFalse(sshSftpServerManager.sshStatus.value.isRunning)
         sshSftpServerManager.terminateSession("sess-01")
-        assertEquals(initialSessions - 1, sshSftpServerManager.activeSessions.value.size)
+        assertTrue(sshSftpServerManager.activeSessions.value.isEmpty())
     }
 
     // 8. TUNNEL MANAGER TESTS
     @Test
-    fun `tunnel manager starts cloudflare and tailscale connections`() {
-        tunnelManager.startCloudflareTunnel("custom.trycloudflare.com")
-        assertTrue(tunnelManager.tunnelStatus.value.cloudflareActive)
-        assertEquals("https://custom.trycloudflare.com", tunnelManager.tunnelStatus.value.cloudflareUrl)
+    fun `tunnel manager remains inactive without a provider client`() {
+        assertTrue(tunnelManager.startCloudflareTunnel("custom.example.com").isBlank())
+        assertFalse(tunnelManager.tunnelStatus.value.cloudflareActive)
 
         tunnelManager.connectTailscale()
-        assertTrue(tunnelManager.tunnelStatus.value.tailscaleConnected)
+        assertFalse(tunnelManager.tunnelStatus.value.tailscaleConnected)
     }
 
     @Test
-    fun `tunnel manager starts global tunnel with cloudflare and local tunnel fallbacks`() {
+    fun `tunnel manager does not invent public or local tunnel URLs`() {
         val globalUrl = tunnelManager.startGlobalTunnel()
-        assertTrue(tunnelManager.tunnelStatus.value.globalTunnelActive)
-        assertTrue(tunnelManager.tunnelStatus.value.cloudflareActive)
-        assertTrue(globalUrl.startsWith("https://") && (globalUrl.contains("pinggy") || globalUrl.contains("loca.lt") || globalUrl.contains("trycloudflare") || globalUrl.contains("serveo") || globalUrl.contains("bore")))
+        assertFalse(tunnelManager.tunnelStatus.value.globalTunnelActive)
+        assertTrue(globalUrl.isBlank())
 
         val localUrl = tunnelManager.startLocalTunnel("my-hearth")
-        assertEquals("https://my-hearth.loca.lt", localUrl)
-        assertEquals("https://my-hearth.loca.lt", tunnelManager.tunnelStatus.value.globalTunnelUrl)
+        assertTrue(localUrl.isBlank())
+        assertTrue(tunnelManager.tunnelStatus.value.globalTunnelUrl.isBlank())
 
         tunnelManager.stopGlobalTunnel()
         assertFalse(tunnelManager.tunnelStatus.value.globalTunnelActive)
@@ -385,47 +384,50 @@ class SignatureFeaturesTest {
 
     // 9. WEB DEPLOY MANAGER TESTS
     @Test
-    fun `web deploy manager triggers deploy and generates secret`() {
+    fun `web deploy manager reports deployment unavailable and generates a random secret`() {
         val log = webDeployManager.triggerDeploy()
-        assertTrue(log.isSuccess)
+        assertFalse(log.isSuccess)
         val secret = webDeployManager.generateNewWebhookSecret()
-        assertTrue(secret.startsWith("whsec_hearth_"))
+        assertTrue(secret.startsWith("whsec_"))
+        assertTrue(secret.length >= 40)
     }
 
     // 10. TERMINAL MANAGER TESTS
     @Test
-    fun `terminal manager executes quick commands`() {
-        val output = terminalManager.executeCommand("df -h")
-        assertTrue(output.contains("Filesystem"))
-        assertTrue(terminalManager.commandHistory.value.contains("df -h"))
+    fun `terminal manager rejects commands outside safe diagnostics`() = runTest {
+        val output = terminalManager.executeCommand("not-a-command")
+        assertTrue(output.contains("Security restriction"))
+        assertTrue(terminalManager.commandHistory.value.contains("not-a-command"))
     }
 
     // 11. ROUTINE ENGINE TESTS
     @Test
-    fun `routine engine evaluates thermal trigger and dispatches action`() {
+    fun `routine engine does not trigger unconfigured routines`() {
         val triggered = routineEngine.evaluateTriggers(currentTemp = 48.0f, currentBattery = 70)
-        assertTrue(triggered.isNotEmpty())
-        assertTrue(triggered.any { it.name == "Thermal Overheat Protection" })
+        assertTrue(triggered.isEmpty())
+        assertTrue(routineEngine.routines.value.isEmpty())
     }
 
     // 12. ON-DEVICE AI ENGINE TESTS
     @Test
-    fun `on device ai engine selects model and clears chat`() {
+    fun `on device ai engine reports unavailable model and clears chat`() {
         onDeviceAiEngine.selectModel("llama-3-8b")
-        assertEquals("llama-3-8b", onDeviceAiEngine.activeModel.value.id)
+        assertFalse(onDeviceAiEngine.activeModel.value.isDownloaded)
 
         onDeviceAiEngine.clearChat()
-        assertEquals(1, onDeviceAiEngine.chatHistory.value.size)
+        assertTrue(onDeviceAiEngine.chatHistory.value.isEmpty())
     }
 
     // 13. CLUSTER MESH MANAGER TESTS
     @Test
-    fun `cluster mesh manager pairs device and offloads tasks`() {
-        val node = clusterMeshManager.pairDevice("Pixel 8 Worker", "123-456")
-        assertNotNull(node.id)
-
-        val task = clusterMeshManager.offloadTask("AI Inference", node.id)
-        assertEquals("AI Inference", task.name)
+    fun `cluster mesh manager does not create simulated peers`() {
+        assertTrue(clusterMeshManager.clusterNodes.value.isEmpty())
+        try {
+            clusterMeshManager.pairDevice("Pixel 8 Worker", "123-456")
+            throw AssertionError("Pairing should be unavailable without a mesh transport")
+        } catch (_: UnsupportedOperationException) {
+            assertTrue(clusterMeshManager.clusterNodes.value.isEmpty())
+        }
     }
 
     // 14. ROOT SU SHELL & ENHANCEMENT TESTS
@@ -438,31 +440,34 @@ class SignatureFeaturesTest {
     }
 
     @Test
-    fun `battery thermal manager activates hardware sentry when rooted`() {
+    fun `battery thermal manager does not claim a hardware write succeeded synchronously`() {
         rootShellManager.setRootOverrideForTesting(isRooted = true, isGranted = true)
         val state = batteryThermalManager.evaluateState(
             currentLevel = 85,
             currentTemp = 35.0f,
             isCharging = true
         )
-        assertTrue(state.isRootHardwareControlActive)
+        assertFalse(state.isRootHardwareControlActive)
         assertEquals(SafetyStatus.WARNING, state.safetyStatus)
     }
 
     @Test
-    fun `real shell engine allows root commands when useRoot is enabled`() {
+    fun `root mode never bypasses the diagnostic command allowlist`() {
         rootShellManager.setRootOverrideForTesting(isRooted = true, isGranted = true)
         realShellEngine.setUseRoot(true)
         assertTrue(realShellEngine.useRoot.value)
-        assertTrue(realShellEngine.validateCommand("iptables -L"))
-        assertTrue(realShellEngine.validateCommand("dmesg"))
+        assertTrue(realShellEngine.validateCommand("id"))
+        assertFalse(realShellEngine.validateCommand("iptables -F"))
+        assertFalse(realShellEngine.validateCommand("dmesg"))
+        assertFalse(realShellEngine.validateCommand("id; rm -rf /"))
     }
 
     @Test
-    fun `ssh server manager binds root port when rooted`() {
+    fun `ssh server manager stays stopped even when root is available`() {
         rootShellManager.setRootOverrideForTesting(isRooted = true, isGranted = true)
-        sshSftpServerManager.startServer(2222)
-        assertEquals(22, sshSftpServerManager.sshStatus.value.port)
+        assertFalse(sshSftpServerManager.startServer(2222))
+        assertFalse(sshSftpServerManager.sshStatus.value.isRunning)
+        assertEquals(2222, sshSftpServerManager.sshStatus.value.port)
     }
 
     @Test

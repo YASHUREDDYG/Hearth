@@ -1,13 +1,12 @@
 package app.hearth.server
 
 import android.content.Context
-import app.hearth.ai.OnDeviceAiEngine
 import app.hearth.core.root.RootShellManager
+import app.hearth.core.privilege.PrivilegeManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.db.HearthDatabaseManager
 import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.BatteryThermalManager
-import app.hearth.server.manager.HearthJavaTunnelEngine
 import app.hearth.server.manager.HearthMdnsDiscovery
 import app.hearth.server.manager.MultiNodeNetworkManager
 import app.hearth.server.manager.ProotAlpineManager
@@ -67,13 +66,7 @@ object ServerModule {
 
     @Provides
     @Singleton
-    fun provideHearthJavaTunnelEngine(): HearthJavaTunnelEngine = HearthJavaTunnelEngine()
-
-    @Provides
-    @Singleton
-    fun provideTunnelManager(
-        javaTunnelEngine: HearthJavaTunnelEngine
-    ): TunnelManager = TunnelManager(javaTunnelEngine)
+    fun provideTunnelManager(): TunnelManager = TunnelManager()
 
     @Provides
     @Singleton
@@ -92,7 +85,7 @@ object ServerModule {
 
     @Provides
     @Singleton
-    fun provideSnapshotManager(): SnapshotManager = SnapshotManager()
+    fun provideSnapshotManager(@ApplicationContext context: Context): SnapshotManager = SnapshotManager(context)
 
     @Provides
     @Singleton
@@ -109,8 +102,8 @@ object ServerModule {
     @Provides
     @Singleton
     fun provideTerminalManager(
-        prootAlpineManager: ProotAlpineManager
-    ): TerminalManager = TerminalManager(prootAlpineManager)
+        realShellEngine: RealShellEngine
+    ): TerminalManager = TerminalManager(realShellEngine)
 
     @Provides
     @Singleton
@@ -118,15 +111,12 @@ object ServerModule {
         @ApplicationContext context: Context,
         telemetryManager: HardwareTelemetryManager,
         shellEngine: RealShellEngine,
-        alpineManager: ProotAlpineManager,
-        sshManager: SshSftpServerManager,
-        tunnelManager: TunnelManager,
-        webDeployManager: WebDeployManager,
-        aiEngine: OnDeviceAiEngine,
-        rootShellManager: RootShellManager,
-        databaseManager: HearthDatabaseManager
+        databaseManager: HearthDatabaseManager,
+        ai: app.hearth.ai.OnDeviceAiEngine,
+        site: app.hearth.server.manager.FolderSite,
+        snapshots: SnapshotManager,
+        privilegeManager: PrivilegeManager
     ): HearthHttpServer = HearthHttpServer(
-        context, telemetryManager, shellEngine, alpineManager,
-        sshManager, tunnelManager, webDeployManager, aiEngine, rootShellManager, databaseManager
+        context, telemetryManager, shellEngine, databaseManager, ai, site, snapshots, privilegeManager
     )
 }

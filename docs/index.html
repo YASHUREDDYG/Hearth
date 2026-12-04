@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hearth - Turn your old phone into a smart home server</title>
-  <meta name="description" content="Transform unused Android devices into low-power, privacy-first home servers with battery sentry, snapshot vault, Telegram alerts, and family mode.">
+  <meta name="description" content="Turn an Android phone into a local home-server control panel with live device status, a PIN-protected dashboard, and administration tools.">
   <meta name="theme-color" content="#FAF9F5">
 
   <!-- Open Graph Meta Tags -->
   <meta property="og:title" content="Hearth - Give your old phone a new home.">
-  <meta property="og:description" content="Transform unused Android phones into quiet, resilient home servers with automated battery protection, local snapshot vault, and Telegram alerts.">
+  <meta property="og:description" content="A local home-server control panel for Android phones, with live telemetry and a PIN-protected browser dashboard.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://yashwanth4545.github.io/Hearth">
   <meta property="og:image" content="https://raw.githubusercontent.com/yashwanth4545/Hearth/main/docs/og-preview.svg">
@@ -17,14 +17,14 @@
   <!-- Twitter Card Tags -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hearth - Turn your old phone into a smart home server">
-  <meta name="twitter:description" content="Repurpose old Android devices into energy-efficient, local-first home server clusters with battery safety & snapshot vault.">
+  <meta name="twitter:description" content="A local home-server control panel for Android phones, with live telemetry and a PIN-protected browser dashboard.">
   <meta name="twitter:image" content="https://raw.githubusercontent.com/yashwanth4545/Hearth/main/docs/og-preview.svg">
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 
   <!-- Site Stylesheet -->
-  <link rel="stylesheet" href="./site-styles.css">
+  <link rel="stylesheet" href="./site-styles.css?v=2">
 </head>
 <body>
 
@@ -61,10 +61,10 @@
           </div>
           <h1 class="hero-title">Give your old phone a new home.</h1>
           <p class="hero-subtitle">
-            Turn unused Android devices into low-power, privacy-first home servers for family media, snapshot backups, thermal-safe battery sentry, and instant Telegram alerts.
+            Run Hearth on an Android phone and manage it from the app or its PIN-protected local browser dashboard.
           </p>
           <div class="hero-cta-group">
-            <a href="./app-hearth-latest.apk" class="btn btn-primary" download="app-hearth-latest.apk">
+            <a href="https://github.com/yashwanth4545/Hearth/releases/download/latest/app-hearth-latest.apk" class="btn btn-primary" download="app-hearth-latest.apk">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
               Download Latest APK
             </a>
@@ -79,7 +79,7 @@
           </div>
         </div>
 
-        <!-- Inline SVG Phone Mockup with Bento Grid & Animated Gauges -->
+        <!-- Static inline SVG preview of the Hearth phone dashboard -->
         <div class="mockup-wrapper">
           <svg class="phone-mockup-svg" viewBox="0 0 340 680" fill="none" xmlns="http://www.w3.org/2000/svg">
             <!-- Phone Outer Body -->
@@ -92,15 +92,15 @@
             <!-- App Header -->
             <text x="42" y="78" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#1F1E1D">Hearth Home Server</text>
             <circle cx="282" cy="74" r="5" fill="#5E8C6A"/>
-            <text x="238" y="78" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#5E8C6A">ONLINE</text>
+            <text x="238" y="78" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#5E8C6A">PREVIEW</text>
 
-            <!-- Bento Grid - Card 1: Battery Sentry with Liquid Wave Gauge -->
+            <!-- Bento Grid - Card 1: Device battery preview -->
             <g transform="translate(40, 100)">
               <rect width="260" height="120" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <text x="16" y="28" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">Smart Battery Sentry</text>
-              <text x="16" y="46" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Charge Limit: 30% - 80%</text>
-              <text x="16" y="80" font-family="Newsreader, serif" font-size="28" font-weight="700" fill="#C96442">82%</text>
-              <text x="16" y="98" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">● Cooldown Active</text>
+              <text x="16" y="28" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">Battery status</text>
+              <text x="16" y="46" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Read from this phone</text>
+              <text x="16" y="80" font-family="Newsreader, serif" font-size="28" font-weight="700" fill="#C96442">--%</text>
+              <text x="16" y="98" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">Preview only</text>
 
               <!-- Liquid SVG Gauge Container -->
               <g transform="translate(124, 30)">
@@ -109,16 +109,16 @@
                   <rect width="120" height="70" rx="12"/>
                 </clipPath>
                 <!-- Animated Liquid Wave Path -->
-                <path id="battery-wave-path" fill="#C96442" opacity="0.85" d="M 0 70 L 0 20 L 120 20 L 120 70 Z"/>
+                <path id="battery-wave-path" fill="#C96442" opacity="0.85" d="M 0 70 L 120 70 Z"/>
               </g>
             </g>
 
-            <!-- Bento Grid - Card 2: Thermal Sentry -->
+            <!-- Bento Grid - Card 2: Device temperature preview -->
             <g transform="translate(40, 235)">
               <rect width="122" height="135" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <text x="14" y="26" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1F1E1D">Thermal Sentry</text>
-              <text x="14" y="60" font-family="Newsreader, serif" font-size="24" font-weight="700" fill="#1F1E1D">31°C</text>
-              <text x="14" y="78" font-family="Inter, sans-serif" font-size="10" fill="#5E8C6A">Safe Range</text>
+              <text x="14" y="26" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1F1E1D">Temperature</text>
+              <text x="14" y="60" font-family="Newsreader, serif" font-size="24" font-weight="700" fill="#1F1E1D">--°C</text>
+              <text x="14" y="78" font-family="Inter, sans-serif" font-size="10" fill="#5E8C6A">Read from device</text>
 
               <!-- Thermal Mini Liquid Wave -->
               <g transform="translate(14, 90)">
@@ -126,42 +126,42 @@
                 <clipPath id="thermal-clip">
                   <rect width="94" height="30" rx="6"/>
                 </clipPath>
-                <path id="thermal-wave-path" fill="#5E8C6A" opacity="0.75" d="M 0 30 L 0 15 L 94 15 L 94 30 Z"/>
+                <path id="thermal-wave-path" fill="#5E8C6A" opacity="0.75" d="M 0 30 L 94 30 Z"/>
               </g>
             </g>
 
-            <!-- Bento Grid - Card 3: Snapshot Vault -->
+            <!-- Bento Grid - Card 3: Storage preview -->
             <g transform="translate(178, 235)">
               <rect width="122" height="135" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <text x="14" y="26" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1F1E1D">Snapshot Vault</text>
-              <text x="14" y="60" font-family="Newsreader, serif" font-size="22" font-weight="700" fill="#1F1E1D">128 GB</text>
-              <text x="14" y="78" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Free Local Storage</text>
+              <text x="14" y="26" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1F1E1D">Storage</text>
+              <text x="14" y="60" font-family="Newsreader, serif" font-size="22" font-weight="700" fill="#1F1E1D">-- GB</text>
+              <text x="14" y="78" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Read from device</text>
               <rect x="14" y="96" width="94" height="6" rx="3" fill="#E6E3D8"/>
-              <rect x="14" y="96" width="58" height="6" rx="3" fill="#C96442"/>
-              <text x="14" y="118" font-family="Inter, sans-serif" font-size="9" fill="#5E8C6A">Synced 2m ago</text>
+              <rect x="14" y="96" width="0" height="6" rx="3" fill="#C96442"/>
+              <text x="14" y="118" font-family="Inter, sans-serif" font-size="9" fill="#5E8C6A">Preview only</text>
             </g>
 
-            <!-- Bento Grid - Card 4: Telegram Alerts & Node Status -->
+            <!-- Bento Grid - Card 4: Local dashboard status -->
             <g transform="translate(40, 385)">
               <rect width="260" height="90" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
               <circle cx="34" cy="45" r="18" fill="#F9EBE6"/>
-              <!-- Telegram / Alert Bell Icon -->
+              <!-- Local status icon -->
               <path d="M34 35 C29 35 27 39 27 44 L25 47 L43 47 L41 44 C41 39 39 35 34 35 Z M32 50 C32 51.1 32.9 52 34 52 C35.1 52 36 51.1 36 50 Z" fill="#C96442"/>
-              <text x="64" y="40" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">Telegram Alerts</text>
-              <text x="64" y="58" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Bot connected • 0 critical alerts</text>
+              <text x="64" y="40" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">PIN login</text>
+              <text x="64" y="58" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Local dashboard access</text>
             </g>
 
-            <!-- Bento Grid - Card 5: Family Mode Kiosk -->
+            <!-- Bento Grid - Card 5: Hearth phone controls -->
             <g transform="translate(40, 490)">
               <rect width="260" height="120" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <text x="16" y="30" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">Family Kiosk Mode</text>
-              <text x="16" y="48" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Elder-accessible dashboard active</text>
+              <text x="16" y="30" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">Hearth controls</text>
+              <text x="16" y="48" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Use the phone app to manage the server</text>
               <rect x="16" y="64" width="70" height="38" rx="8" fill="#FAF9F5" stroke="#E6E3D8"/>
-              <text x="24" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#C96442">Photos</text>
+              <text x="24" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#C96442">Status</text>
               <rect x="94" y="64" width="70" height="38" rx="8" fill="#FAF9F5" stroke="#E6E3D8"/>
-              <text x="102" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">Sensors</text>
+              <text x="102" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">Tools</text>
               <rect x="172" y="64" width="70" height="38" rx="8" fill="#FAF9F5" stroke="#E6E3D8"/>
-              <text x="180" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#D9A441">Music</text>
+              <text x="180" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#D9A441">Settings</text>
             </g>
           </svg>
         </div>
@@ -172,8 +172,8 @@
     <section id="features" class="features-section">
       <div class="container">
         <div class="section-header">
-          <h2>Signature Features</h2>
-          <p>Engineered specifically to convert old smartphones into silent, high-reliability home server clusters.</p>
+          <h2>Hearth today</h2>
+          <p>Core phone and browser controls backed by the running Hearth server.</p>
         </div>
 
         <div class="features-grid">
@@ -182,8 +182,8 @@
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
             </div>
-            <h3>Smart Battery & Thermal Sentry</h3>
-            <p>Protects battery chemistry from swelling by maintaining optimal 30%–80% charge thresholds with smart plug switching, thermal throttling, and automatic power cut-off alerts.</p>
+            <h3>Live device status</h3>
+            <p>Read battery, temperature, storage, memory, network address, server state, AI model status, and privilege capabilities from the Android device.</p>
           </article>
 
           <!-- Feature 2 -->
@@ -191,8 +191,8 @@
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg>
             </div>
-            <h3>One-Tap Spaces</h3>
-            <p>Instantly deploy self-contained home services, local dashboard widgets, and media proxies without needing root access or complex command-line setup.</p>
+            <h3>PIN-protected dashboard</h3>
+            <p>Open the dashboard on the local network, sign in with the temporary PIN, manage local models, and optionally configure an OpenAI-compatible network AI endpoint.</p>
           </article>
 
           <!-- Feature 3 -->
@@ -200,8 +200,8 @@
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
             </div>
-            <h3>Snapshot Vault</h3>
-            <p>Incremental local photo and document synchronization. Creates encrypted local snapshots across cluster nodes, keeping your private memories safe without cloud subscriptions.</p>
+            <h3>Diagnostic terminal</h3>
+            <p>Run a restricted set of diagnostic commands. Root access is used only when the phone is rooted and you enable it.</p>
           </article>
 
           <!-- Feature 4 -->
@@ -209,8 +209,8 @@
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </div>
-            <h3>Family Mode Kiosk</h3>
-            <p>An accessible, high-contrast kiosk mode designed for family members of all ages. Turn any wall-mounted phone into a shared home control pad and photo frame.</p>
+            <h3>Local data API</h3>
+            <p>Inspect, add, update, and remove records from the Hearth database through authenticated local endpoints.</p>
           </article>
 
           <!-- Feature 5 -->
@@ -218,8 +218,8 @@
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
             </div>
-            <h3>Telegram Alerts</h3>
-            <p>Get real-time push notifications straight to your Telegram chat whenever a node experiences power loss, high temperatures, storage low warnings, or network shifts.</p>
+            <h3>Phone-side controls</h3>
+            <p>Start and stop the server and manage Hearth settings from the Android app.</p>
           </article>
         </div>
       </div>
@@ -230,7 +230,7 @@
       <div class="container">
         <div class="section-header">
           <h2>How Hearth Works</h2>
-          <p>Seamless local mesh cluster architecture designed for continuous, unattended execution.</p>
+          <p>Start the server on the phone, sign in from a trusted local network, and use the controls provided by the current build.</p>
         </div>
 
         <div class="diagram-container">
@@ -245,20 +245,20 @@
               <text x="68" y="56" font-family="Inter, sans-serif" font-size="11" fill="#6B675F">Hearth Node Service</text>
 
               <rect x="20" y="80" width="200" height="32" rx="8" fill="#FAF9F5"/>
-              <text x="30" y="100" font-family="JetBrains Mono, monospace" font-size="11" fill="#1F1E1D">⚡ Battery Sentry Active</text>
+              <text x="30" y="100" font-family="JetBrains Mono, monospace" font-size="11" fill="#1F1E1D">• Device status</text>
 
               <rect x="20" y="122" width="200" height="32" rx="8" fill="#FAF9F5"/>
-              <text x="30" y="142" font-family="JetBrains Mono, monospace" font-size="11" fill="#1F1E1D">📁 Local Storage Vault</text>
+              <text x="30" y="142" font-family="JetBrains Mono, monospace" font-size="11" fill="#1F1E1D">• Hearth dashboard</text>
 
               <rect x="20" y="164" width="200" height="24" rx="6" fill="#5E8C6A" opacity="0.15"/>
-              <text x="30" y="180" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">192.168.1.45 • Port 8080</text>
+              <text x="30" y="180" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">Address shown in the app</text>
             </g>
 
             <!-- Arrow 1 to 2 -->
             <g transform="translate(265, 120)">
               <path d="M0 10 L50 10" stroke="#C96442" stroke-width="3" stroke-dasharray="6 4"/>
               <polygon points="50,4 62,10 50,16" fill="#C96442"/>
-              <text x="-5" y="-6" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#6B675F">Local Wi-Fi Mesh</text>
+              <text x="-5" y="-6" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#6B675F">Trusted local Wi-Fi</text>
             </g>
 
             <!-- Node 2: Router / Local Network -->
@@ -266,42 +266,42 @@
               <rect width="220" height="200" rx="20" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="2"/>
               <rect x="20" y="24" width="36" height="36" rx="10" fill="#FAF9F5" stroke="#E6E3D8"/>
               <path d="M30 48a10 10 0 0 1 16 0M34 44a5 5 0 0 1 8 0M38 40a1 1 0 0 1 0 0" stroke="#1F1E1D" stroke-width="2" stroke-linecap="round"/>
-              <text x="68" y="42" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#1F1E1D">2. Hearth Cluster</text>
-              <text x="68" y="56" font-family="Inter, sans-serif" font-size="11" fill="#6B675F">Zero-Cloud Network</text>
+              <text x="68" y="42" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#1F1E1D">2. Hearth Dashboard</text>
+              <text x="68" y="56" font-family="Inter, sans-serif" font-size="11" fill="#6B675F">Local phone server</text>
 
               <rect x="20" y="80" width="180" height="32" rx="8" fill="#FAF9F5"/>
-              <text x="30" y="100" font-family="Inter, sans-serif" font-size="11" fill="#1F1E1D">🔒 mTLS Encryption</text>
+              <text x="30" y="100" font-family="Inter, sans-serif" font-size="11" fill="#1F1E1D">• PIN authentication</text>
 
               <rect x="20" y="122" width="180" height="32" rx="8" fill="#FAF9F5"/>
-              <text x="30" y="142" font-family="Inter, sans-serif" font-size="11" fill="#1F1E1D">🤝 Auto-Discovery</text>
+              <text x="30" y="142" font-family="Inter, sans-serif" font-size="11" fill="#1F1E1D">• Live device status</text>
 
               <rect x="20" y="164" width="180" height="24" rx="6" fill="#C96442" opacity="0.1"/>
-              <text x="30" y="180" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#C96442">100% Offline Capable</text>
+              <text x="30" y="180" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#C96442">Local REST endpoints</text>
             </g>
 
             <!-- Arrow 2 to 3 -->
             <g transform="translate(555, 120)">
               <path d="M0 10 L50 10" stroke="#C96442" stroke-width="3" stroke-dasharray="6 4"/>
               <polygon points="50,4 62,10 50,16" fill="#C96442"/>
-              <text x="0" y="-6" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#6B675F">Services & Alerts</text>
+              <text x="0" y="-6" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#6B675F">Authenticated controls</text>
             </g>
 
-            <!-- Node 3: Clients & Telegram -->
+            <!-- Node 3: Browser client -->
             <g transform="translate(620, 30)">
               <rect width="240" height="200" rx="20" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="2"/>
               <rect x="20" y="24" width="36" height="36" rx="10" fill="#F9EBE6"/>
               <path d="M30 42l4 4 10-10" stroke="#C96442" stroke-width="2" stroke-linecap="round"/>
-              <text x="68" y="42" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#1F1E1D">3. Home Services</text>
-              <text x="68" y="56" font-family="Inter, sans-serif" font-size="11" fill="#6B675F">Dashboards & Bot</text>
+              <text x="68" y="42" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#1F1E1D">3. Browser client</text>
+              <text x="68" y="56" font-family="Inter, sans-serif" font-size="11" fill="#6B675F">On the same network</text>
 
               <rect x="20" y="80" width="200" height="32" rx="8" fill="#FAF9F5"/>
-              <text x="30" y="100" font-family="Inter, sans-serif" font-size="11" fill="#1F1E1D">📱 Family Kiosk Displays</text>
+              <text x="30" y="100" font-family="Inter, sans-serif" font-size="11" fill="#1F1E1D">• Device status</text>
 
               <rect x="20" y="122" width="200" height="32" rx="8" fill="#FAF9F5"/>
-              <text x="30" y="142" font-family="Inter, sans-serif" font-size="11" fill="#1F1E1D">💬 Telegram Sentry Alerts</text>
+              <text x="30" y="142" font-family="Inter, sans-serif" font-size="11" fill="#1F1E1D">• Diagnostic tools</text>
 
               <rect x="20" y="164" width="200" height="24" rx="6" fill="#5E8C6A" opacity="0.15"/>
-              <text x="30" y="180" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">Instant Status Sync</text>
+              <text x="30" y="180" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">• Local data</text>
             </g>
           </svg>
         </div>
@@ -323,7 +323,7 @@
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div id="faq-ans-1" class="faq-content">
-              <p>Yes. Hearth features a dedicated <strong>Smart Battery & Thermal Sentry</strong> that communicates with smart plugs or manages internal battery cut-offs to maintain charge cycles strictly between 30% and 80%. It also monitors battery temperature and automatically triggers throttling and alerts if temperatures exceed safe thresholds.</p>
+              <p>Hearth reads battery and temperature values. On rooted phones, enabled protection can attempt a device-specific charging control, but the command may not be supported. Keep the device ventilated and use your manufacturer's charging controls for reliable protection.</p>
             </div>
           </div>
 
@@ -333,7 +333,7 @@
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div id="faq-ans-2" class="faq-content">
-              <p>No, root is not required. Hearth is built using modern standard Android background service APIs (Foreground Services, WorkManager, Ktor HTTP server). All core features work on standard non-rooted devices running Android 8.0 (API level 26) or newer.</p>
+              <p>Root is not needed for the dashboard or device status. Some diagnostic commands require a rooted phone and explicit root mode. The current Android minimum is API 31 (Android 12).</p>
             </div>
           </div>
 
@@ -343,7 +343,7 @@
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div id="faq-ans-3" class="faq-content">
-              <p>Hearth operates on a 100% <strong>local-first</strong> architecture. Your photos, files, and server logs remain stored on your local network devices. Optional Telegram notification integration uses encrypted end-to-end webhook delivery directly to your personal Telegram bot.</p>
+              <p>The dashboard and local database run on the phone. The dashboard uses plain HTTP on the local network, so use it on a trusted network. Do not expose it to the public internet.</p>
             </div>
           </div>
 
@@ -353,17 +353,17 @@
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div id="faq-ans-4" class="faq-content">
-              <p>Any smartphone or tablet running Android 8.0+ (Oreo or later) with at least 2 GB RAM and active Wi-Fi connection. Older devices with degraded screens or cameras work perfectly as head-less cluster nodes.</p>
+              <p>Hearth currently requires Android 12 (API 31) or newer. Available memory, network access, and Android background-service restrictions affect how long the server can run.</p>
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-button" aria-expanded="false" aria-controls="faq-ans-5">
-              <span>How does node clustering work across multiple old phones?</span>
+              <span>Can I run media servers or a Linux container with this build?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div id="faq-ans-5" class="faq-content">
-              <p>Hearth nodes automatically discover one another over your local Wi-Fi mesh network using zero-conf UDP broadcasts. Storage space, sensor feeds, and health statuses pool into a single unified control dashboard viewable from any device.</p>
+              <p>Hearth can host a folder from Settings and run SmolLM2 from the AI screen. Alpine Linux, SSH/SFTP, and the static site tunnel currently use Termux. Media server installation is not yet integrated.</p>
             </div>
           </div>
         </div>
@@ -409,8 +409,7 @@
       </div>
 
       <div class="footer-bottom">
-        <p class="legal-credit">Hearth began as a fork of Homedroid by sudiptacmd</p>
-        <p>Released under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU General Public License v3.0</a>.</p>
+        <p>Hearth is released under the MIT License.</p>
       </div>
     </div>
   </footer>

@@ -7,9 +7,9 @@ enum class SafetyStatus {
 }
 
 data class BatteryThermalState(
-    val batteryLevel: Int = 75,
-    val temperatureCelsius: Float = 32.5f,
-    val isCharging: Boolean = true,
+    val batteryLevel: Int = -1,
+    val temperatureCelsius: Float = -1.0f,
+    val isCharging: Boolean = false,
     val isThermalThrottling: Boolean = false,
     val safetyStatus: SafetyStatus = SafetyStatus.NORMAL,
     val chargeLimitPercent: Int = 80,
@@ -19,6 +19,6 @@ data class BatteryThermalState(
 data class SentryConfig(
     val targetThresholdPercent: Int = 80,
     val maxTempCelsius: Float = 45.0f,
-    val enableProtection: Boolean = true,
-    val autoThrottleOnOverheat: Boolean = true
+    val enableProtection: Boolean = false,
+    val autoThrottleOnOverheat: Boolean = false
 )

@@ -25,15 +25,8 @@ import app.hearth.ui.theme.HearthTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClusterScreen(
-    nodes: List<ClusterNode> = listOf(
-        ClusterNode("node-01", "Hearth Prime (This Phone)", "192.168.1.100", NodeRole.MASTER, 92, 14.2f, true),
-        ClusterNode("node-02", "Pixel 8 Cluster Worker", "192.168.1.105", NodeRole.WORKER, 88, 28.5f, true),
-        ClusterNode("node-03", "Galaxy S23 Offload Node", "192.168.1.112", NodeRole.WORKER, 75, 8.0f, true)
-    ),
-    tasks: List<OffloadTask> = listOf(
-        OffloadTask("task-01", "Llama-3-8B Inference Offload", "node-02", "Active (12 t/s)"),
-        OffloadTask("task-02", "Alpine Package Build Job", "node-03", "Completed")
-    ),
+    nodes: List<ClusterNode> = emptyList(),
+    tasks: List<OffloadTask> = emptyList(),
     migrations: List<MigrationJob> = emptyList(),
     isDiscovering: Boolean = false,
     onDiscoverNodes: () -> Unit = {},
@@ -57,14 +50,14 @@ fun ClusterScreen(
                             )
                         )
                         Text(
-                            text = "Multi-Phone P2P Discovery & Task Offloading (${nodes.size} Nodes)",
+                            text = if (nodes.isEmpty()) "Cluster discovery and task offload are not configured" else "${nodes.size} paired nodes",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 },
                 actions = {
-                    IconButton(onClick = onDiscoverNodes) {
+                    IconButton(onClick = onDiscoverNodes, enabled = false) {
                         Icon(
                             imageVector = Icons.Rounded.Sync,
                             contentDescription = "mDNS Scan",
@@ -78,13 +71,15 @@ fun ClusterScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showPairDialog = true },
-                icon = { Icon(Icons.Rounded.Phonelink, contentDescription = "Pair Node") },
-                text = { Text("Pair Phone", style = MaterialTheme.typography.labelLarge) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            if (nodes.isNotEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = { showPairDialog = true },
+                    icon = { Icon(Icons.Rounded.Phonelink, contentDescription = "Pair Node") },
+                    text = { Text("Pair Phone", style = MaterialTheme.typography.labelLarge) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -102,6 +97,16 @@ fun ClusterScreen(
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
+
+            if (nodes.isEmpty()) {
+                item {
+                    Text(
+                        text = "No cluster nodes are paired. Discovery, pairing, and workload transfer need a running peer protocol, which is not included in this build.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
 
             items(nodes) { node ->

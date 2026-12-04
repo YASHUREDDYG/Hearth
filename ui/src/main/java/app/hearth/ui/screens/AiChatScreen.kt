@@ -46,6 +46,8 @@ fun AiChatScreen(
         AiChatMessage(role = AiRole.SYSTEM, text = "You are Hearth AI, a warm paper server assistant."),
         AiChatMessage(role = AiRole.ASSISTANT, text = "Hello! I am Hearth AI, running on-device. How can I assist you with your home server, battery sentry, or automated routines today?")
     ),
+    progress: Float? = null,
+    onDownload: () -> Unit = {},
     isGenerating: Boolean = false,
     onSelectModel: (String) -> Unit = {},
     onSendMessage: (String) -> Unit = {},
@@ -56,10 +58,17 @@ fun AiChatScreen(
     val listState = rememberLazyListState()
 
     val promptSuggestions = listOf(
-        "Set up battery safety limit to 80%",
-        "Check active SSH connections",
-        "Deploy Home Assistant space",
-        "Summarize thermal sentry state"
+        "/status",
+        "/services",
+        "/telemetry",
+        "/diagnostics",
+        "/database",
+        "/website",
+        "/privileges",
+        "/start-server",
+        "/stop-server",
+        "/backup",
+        "/stop-site"
     )
 
     LaunchedEffect(messages.size) {
@@ -91,7 +100,7 @@ fun AiChatScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "On-Device Neural Engine • Claude Warm Paper",
+                            text = if (activeModel.isDownloaded) "Runs on this phone" else "Download the model to chat offline",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -110,6 +119,11 @@ fun AiChatScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                if (!activeModel.isDownloaded) {
+                    TextButton(onClick = onDownload, enabled = progress == null) {
+                        Text(progress?.let { "Downloading " + (it * 100).toInt() + "%" } ?: "Download " + activeModel.name)
+                    }
+                }
                 // Model Selector Pill Dropdown
                 Box {
                     Surface(

@@ -39,18 +39,12 @@ data class ServiceControlItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpacesScreen(
-    services: List<ServiceControlItem> = listOf(
-        ServiceControlItem("ssh", "SSH / SFTP Server", "Secure Remote Terminal Access", Icons.Rounded.Terminal, true, "Port 2222"),
-        ServiceControlItem("cloudflare", "Cloudflare Tunnel", "Public HTTPS Zero-Trust Domain", Icons.Rounded.Cloud, true, "hearth-edge.trycloudflare.com"),
-        ServiceControlItem("tailscale", "Tailscale VPN", "Mesh VPN Network Connector", Icons.Rounded.VpnKey, true, "100.115.42.89"),
-        ServiceControlItem("alpine", "Alpine Linux Proot", "Chrooted Linux Environment", Icons.Rounded.Layers, true, "v3.20 (42 pkgs)"),
-        ServiceControlItem("web", "Web Deploy Server", "Static & Node.js Hosting", Icons.Rounded.Public, true, "Port 8080")
-    ),
+    services: List<ServiceControlItem> = emptyList(),
     templates: List<AppTemplate> = PresetAppTemplates.defaultTemplates,
-    isServerRunning: Boolean = true,
-    deviceIp: String = "192.168.1.100",
+    isServerRunning: Boolean = false,
+    deviceIp: String = "Unavailable",
     port: Int = 8080,
-    sessionPin: String = "849201",
+    sessionPin: String = "******",
     isGlobalTunnelActive: Boolean = false,
     globalTunnelUrl: String = "",
     isConnecting: Boolean = false,
@@ -73,7 +67,7 @@ fun SpacesScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Core Infrastructure Daemons & 1-Tap Deployment Templates",
+                            text = "Hearth dashboard service status",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -230,6 +224,7 @@ fun SpacesTemplateCard(
     onToggle: () -> Unit
 ) {
     val isInstalled = template.status == TemplateStatus.INSTALLED
+    val isUnavailable = template.status == TemplateStatus.UNAVAILABLE
 
     HearthCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -256,7 +251,7 @@ fun SpacesTemplateCard(
                         color = if (isInstalled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
-                            text = if (isInstalled) "RUNNING" else "OFF",
+                            text = if (isInstalled) "RUNNING" else if (isUnavailable) "UNAVAILABLE" else "OFF",
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                             color = if (isInstalled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.secondary
@@ -276,6 +271,7 @@ fun SpacesTemplateCard(
 
             Button(
                 onClick = onToggle,
+                enabled = !isUnavailable,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(32.dp),
@@ -287,7 +283,7 @@ fun SpacesTemplateCard(
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Text(
-                    text = if (isInstalled) "Stop Space" else "1-Tap Deploy",
+                    text = if (isInstalled) "Stop Space" else if (isUnavailable) "Unavailable" else "1-Tap Deploy",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                 )
             }

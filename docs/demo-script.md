@@ -1,42 +1,23 @@
-# 🎬 Hearth 2-Minute Video Presentation Script
+# Hearth Demo Script
 
-**Total Duration**: 2 Minutes (120 Seconds)  
-**Tone**: Technical, polished, enthusiastic, and clear.  
-**Visual Style**: Split screen showing physical wall-mounted tablet running Hearth, desktop browser controlling web dashboard, and Android Studio architecture diagram.
+This demo shows behavior that can be verified in the current build. Use a physical Android device for telemetry and network checks.
 
----
+## 0:00–0:20 — Start Hearth
 
-## Script & Timeline Breakdown
+Show the Home screen and explain that Hearth runs a local server from an Android phone. Point out that sensor values appear only when Android reports them.
 
-### [0:00 - 0:20] Hook & Introduction
-- **Visual**: Camera pans over a sleek wall-mounted legacy Android tablet running Hearth.
-- **Presenter (Voiceover)**:  
-  *"Millions of old Android phones and tablets sit forgotten in drawers. What if you could give your old phone a new home? Meet **Hearth**—an open-source, cloud-independent smart home hub that transforms legacy Android hardware into a premium, dedicated wall display and local server."*
+## 0:20–0:45 — Open the local dashboard
 
-### [0:20 - 0:50] 100% Compose UI & Liquid Motion
-- **Visual**: Close-up of the Hearth UI on the tablet. Demonstrating smooth touch interactions, card toggles, dynamic Material 3 Expressive theme, and fluid AGSL shader background animations.
-- **Presenter (Voiceover)**:  
-  *"Hearth is built with **100% Jetpack Compose** and **Material Design 3 Expressive guidelines**. Notice the fluid visual feedback—powered by custom **AGSL runtime liquid shaders** rendering at a rock-solid 60 frames per second. The entire UI is accessible with 48dp touch targets and full TalkBack support."*
+Start the server in the app. Show the address and six-digit PIN. From another device on the same trusted Wi-Fi network, open the address and sign in. Explain that the dashboard uses plain HTTP and should not be exposed to the public internet.
 
-### [0:50 - 1:15] Embedded Web Dashboard (`:server`)
-- **Visual**: Screen cuts to a desktop browser accessing `http://192.168.1.50:8080`. Presenter toggles a smart switch on the desktop screen, and the wall-mounted tablet instantly reflects the change via WebSocket.
-- **Presenter (Voiceover)**:  
-  *"Behind the UI lies an embedded **Ktor web server** running directly inside the app. From any laptop or phone on your Wi-Fi network, you can access the live Web Dashboard. State changes sync instantly over bi-directional WebSockets—with zero reliance on external cloud servers."*
+## 0:45–1:10 — Use live controls
 
-### [1:15 - 1:40] Cluster Sync & Local AI Automation (`:cluster` & `:ai`)
-- **Visual**: Showing two Android devices side by side syncing node status automatically. Terminal overlay displaying mDNS/NSD discovery logs.
-- **Presenter (Voiceover)**:  
-  *"Hearth doesn't operate in isolation. With peer-to-peer **mDNS cluster discovery**, multiple Hearth displays automatically sync across your house. Plus, our on-device **AI automation engine** continuously monitors battery health and thermal sensors to throttle display brightness during 24/7 plugged operation."*
+Refresh device status. Run an allowed diagnostic such as `uptime`, then try `uptime; id` to show that shell operators are rejected. In the database view, add and remove a sample JSON record.
 
-### [1:40 - 2:00] Architecture & Conclusion
-- **Visual**: Diagram showing the 7-module Clean Architecture (`:app`, `:ui`, `:dashboard-api`, `:server`, `:cluster`, `:ai`, `:core`).
-- **Presenter (Voiceover)**:  
-  *"Architected across 7 clean Kotlin modules with Hilt DI and Jetpack Navigation 3, Hearth is production-ready and fully open-source. Check out the link below to transform your old devices today. Give your old phone a new home with Hearth!"*
+## 1:10–1:35 — Back up local data
 
----
+In the Android Vault, create a local snapshot, change a database record, restore the snapshot, and verify the original record returns.
 
-## Production Notes & Cue Checklist
-- [ ] Screen recording 1: Physical device recording showing AGSL shader background.
-- [ ] Screen recording 2: Desktop browser web dashboard interacting with Ktor WebSocket.
-- [ ] Screen recording 3: Logcat mDNS peer discovery in `:cluster`.
-- [ ] Audio: Clear voiceover with background atmospheric acoustic music.
+## 1:35–2:00 — Explain availability
+
+Show the service catalog and explain that Linux, SSH/SFTP, tunnels, peer offload, local AI, and external deployments need runtimes or provider integrations that are not included in this build. Hearth labels those capabilities unavailable rather than showing a simulated success.

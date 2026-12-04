@@ -30,20 +30,14 @@ import app.hearth.ui.theme.HearthTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultScreen(
-    snapshots: List<Snapshot> = listOf(
-        Snapshot("snap-001", "Weekly Auto Vault", System.currentTimeMillis() - 86400000L * 2, 412 * 1024 * 1024L, BackupTarget.LOCAL, SnapshotStatus.COMPLETED),
-        Snapshot("snap-002", "Pre-Template Migration", System.currentTimeMillis() - 86400000L * 5, 280 * 1024 * 1024L, BackupTarget.REMOTE_CLOUD, SnapshotStatus.COMPLETED)
-    ),
+    snapshots: List<Snapshot> = emptyList(),
     webDeployConfig: WebDeployConfig = WebDeployConfig(),
-    deployLogs: List<DeployLog> = listOf(
-        DeployLog("log-01", System.currentTimeMillis() - 7200000L, "7f83a21", "Built static bundle in 1.4s", true),
-        DeployLog("log-02", System.currentTimeMillis() - 86400000L, "3e91b05", "Initial GitHub release deployed", true)
-    ),
-    collections: List<String> = listOf("devices", "settings", "telemetry"),
-    totalDocCount: Int = 4,
-    deviceIp: String = "192.168.1.100",
+    deployLogs: List<DeployLog> = emptyList(),
+    collections: List<String> = emptyList(),
+    totalDocCount: Int = 0,
+    deviceIp: String = "Unavailable",
     port: Int = 8080,
-    sessionPin: String = "849201",
+    sessionPin: String = "Sign in on the dashboard to obtain a session token.",
     onGetCollectionDocs: (String) -> List<String> = { emptyList() },
     onInsertDocument: (String, String) -> Unit = { _, _ -> },
     onDeleteDocument: (String, String) -> Unit = { _, _ -> },
@@ -54,7 +48,7 @@ fun VaultScreen(
     onGenerateSecret: () -> Unit = {}
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabTitles = listOf("Hearth DB (Firebase Alt)", "Snapshot Vault", "GitHub Webhooks")
+    val tabTitles = listOf("Hearth Database", "Local Snapshots", "Deployments")
 
     Scaffold(
         topBar = {
@@ -199,7 +193,7 @@ fun HearthDatabaseTab(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Header required: X-Hearth-Auth: $sessionPin",
+                                text = sessionPin,
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.secondary
                     )
@@ -367,7 +361,7 @@ fun HearthDatabaseTab(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Fetch Collection (JS):\nfetch('http://$deviceIp:$port/api/db/$selectedCollection', {\n  headers: { 'X-Hearth-Auth': '$sessionPin' }\n}).then(r => r.json()).then(console.log);",
+                        text = "Fetch Collection (JS):\nfetch('http://$deviceIp:$port/api/db/$selectedCollection', {\n  headers: { 'X-Hearth-Auth': 'YOUR_SESSION_TOKEN' }\n}).then(r => r.json()).then(console.log);",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 10.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -384,6 +378,7 @@ fun SnapshotVaultTab(
     onRestoreSnapshot: (String) -> Unit,
     onDeleteSnapshot: (String) -> Unit
 ) {
+    var restoreConfirmationId by remember { mutableStateOf<String?>(null) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -403,12 +398,12 @@ fun SnapshotVaultTab(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Create System Snapshot",
+                            text = "Create local data snapshot",
                             style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Backup Alpine container, web hosting data & configurations",
+                            text = "Back up Hearth's local JSON database.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -427,7 +422,22 @@ fun SnapshotVaultTab(
             }
         }
 
+        if (snapshots.isEmpty()) {
+            item {
+                Text(
+                    text = "No snapshots yet. Create one to back up the local Hearth database.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+        }
+
         items(snapshots) { snap ->
+            val sizeLabel = when {
+                snap.sizeBytes >= 1024L * 1024L -> "${snap.sizeBytes / (1024L * 1024L)} MB"
+                snap.sizeBytes >= 1024L -> "${snap.sizeBytes / 1024L} KB"
+                else -> "${snap.sizeBytes} bytes"
+            }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
@@ -458,14 +468,14 @@ fun SnapshotVaultTab(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Size: ${snap.sizeBytes / (1024 * 1024)} MB • Status: ${snap.status}",
+                            text = "Size: $sizeLabel • Status: ${snap.status}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = { onRestoreSnapshot(snap.id) }) {
+                        IconButton(onClick = { restoreConfirmationId = snap.id }) {
                             Icon(Icons.Rounded.Restore, contentDescription = "Restore", tint = MaterialTheme.colorScheme.primary)
                         }
                         IconButton(onClick = { onDeleteSnapshot(snap.id) }) {
@@ -475,6 +485,24 @@ fun SnapshotVaultTab(
                 }
             }
         }
+    }
+
+    val selectedRestoreId = restoreConfirmationId
+    if (selectedRestoreId != null) {
+        AlertDialog(
+            onDismissRequest = { restoreConfirmationId = null },
+            title = { Text("Restore snapshot?") },
+            text = { Text("Restoring replaces the current local Hearth database with this snapshot.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreConfirmationId = null
+                    onRestoreSnapshot(selectedRestoreId)
+                }) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { restoreConfirmationId = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 
@@ -499,28 +527,18 @@ fun GitHubWebhooksTab(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "GitHub Auto-Deployment Config",
+                        text = "Deployment integration unavailable",
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-
-                    Text("Repo URL: ${config.repoUrl}", style = MaterialTheme.typography.bodyMedium)
-                    Text("Branch: ${config.branch}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    Text("Build: ${config.buildCommand}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace))
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text("Webhook Secret:", style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        text = config.webhookSecret,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Text("No repository build runner or webhook receiver is installed. This screen cannot deploy a site.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
 
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
-                            onClick = onTriggerDeploy,
+                            onClick = {},
+                            enabled = false,
                             shape = RoundedCornerShape(18.dp)
                         ) {
                             Icon(Icons.Rounded.Publish, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -529,7 +547,8 @@ fun GitHubWebhooksTab(
                         }
 
                         OutlinedButton(
-                            onClick = onGenerateSecret,
+                            onClick = {},
+                            enabled = false,
                             shape = RoundedCornerShape(18.dp)
                         ) {
                             Text("New Secret")
@@ -575,6 +594,11 @@ fun GitHubWebhooksTab(
                         Text(text = log.message, style = MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
+        }
+        if (logs.isEmpty()) {
+            item {
+                Text("No deployment attempts recorded.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
         }
     }

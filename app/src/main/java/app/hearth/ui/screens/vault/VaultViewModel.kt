@@ -11,6 +11,7 @@ import app.hearth.server.http.HearthHttpServer
 import app.hearth.server.manager.SnapshotManager
 import app.hearth.server.manager.WebDeployManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +39,7 @@ class VaultViewModel @Inject constructor(
 
     val deviceIp: String get() = try { hardwareTelemetryManager.getLatestTelemetry().deviceIp } catch (_: Exception) { "192.168.1.100" }
     val port: Int get() = try { httpServer.port } catch (_: Exception) { 8080 }
-    val sessionPin: String get() = try { httpServer.sessionPin } catch (_: Exception) { "******" }
+    val sessionPin: String get() = "Sign in on the dashboard to obtain a session token."
 
     init {
         refreshDbState()
@@ -80,26 +81,32 @@ class VaultViewModel @Inject constructor(
     }
 
     fun createSnapshot() {
-        try {
-            snapshotManager.createSnapshot()
-        } catch (e: Throwable) {
-            e.printStackTrace()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                snapshotManager.createSnapshot()
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
         }
     }
 
     fun restoreSnapshot(snapshotId: String) {
-        try {
-            snapshotManager.restoreSnapshot(snapshotId)
-        } catch (e: Throwable) {
-            e.printStackTrace()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                snapshotManager.restoreSnapshot(snapshotId)
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
         }
     }
 
     fun deleteSnapshot(snapshotId: String) {
-        try {
-            snapshotManager.deleteSnapshot(snapshotId)
-        } catch (e: Throwable) {
-            e.printStackTrace()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                snapshotManager.deleteSnapshot(snapshotId)
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
         }
     }
 

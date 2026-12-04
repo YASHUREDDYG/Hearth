@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="csrf-token" content="hearth_csrf_token_placeholder_9f8d7479">
   <title>Hearth Web Dashboard • Embedded Server Node</title>
 
   <!-- Google Fonts: Warm Paper Typography -->
@@ -23,7 +22,7 @@
       <p class="login-subtitle">Enter 6-Digit Server Session PIN from Phone Screen to Access Node</p>
 
       <form id="login-form">
-        <input type="text" id="login-pin-input" class="login-input" maxlength="6" placeholder="849201" autocomplete="off" required>
+        <input type="password" id="login-pin-input" class="login-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit PIN" autocomplete="current-password" required>
         <button type="submit" class="button button-pill button-primary" style="width:100%; padding:12px; font-weight:bold;">Unlock Server Dashboard</button>
       </form>
 
@@ -47,7 +46,7 @@
     <div class="header-right">
       <div class="uptime-badge">
         <span class="status-dot online" id="status-indicator"></span>
-        <span id="header-uptime">Server: RUNNING</span>
+        <span id="header-uptime">Server: Unknown</span>
       </div>
 
       <button id="cmd-palette-btn" class="cmd-trigger-btn" aria-label="Open Command Palette">
@@ -104,13 +103,13 @@
           <li>
             <button class="nav-link" data-target="tunnels">
               <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
-              <span>SSH & Tunnels</span>
+              <span>Remote access</span>
             </button>
           </li>
           <li>
             <button class="nav-link" data-target="alpine">
               <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 2L2 22h20L12 2zm0 3.8L18.6 19H5.4L12 5.8z"/></svg>
-              <span>Alpine Console</span>
+              <span>Diagnostics</span>
             </button>
           </li>
           <li>
@@ -132,7 +131,7 @@
         <div class="system-status-card">
           <div class="status-header">
             <span class="status-label">Node Session</span>
-            <span class="pill-badge success" id="session-badge">Active</span>
+        <span class="pill-badge" id="session-badge">Checking</span>
           </div>
           <div class="status-meta">
             <span id="sidebar-ip">IP: Fetching...</span>
@@ -186,8 +185,8 @@
             <div class="metric-icon-wrapper">🌐</div>
             <div class="metric-info">
               <span class="metric-label">Node IP Address</span>
-              <strong class="metric-value" id="ip-value">192.168.x.x</strong>
-              <span class="metric-trend neutral" id="pin-value">Session PIN: ******</span>
+              <strong class="metric-value" id="ip-value">Unavailable</strong>
+              <span class="metric-trend neutral" id="pin-value">PIN required at sign in</span>
             </div>
           </article>
         </div>
@@ -236,7 +235,7 @@
           <h4 style="color:#C96442; margin-top:0; margin-bottom:8px;">API Usage Code Snippet:</h4>
           <pre style="white-space:pre-wrap; margin:0;" id="db-snippet-text">// Fetch Collection
 fetch('http://192.168.x.x:8080/api/db/mydata', {
-  headers: { 'X-Hearth-Auth': 'YOUR_SESSION_PIN_OR_TOKEN' }
+  headers: { 'X-Hearth-Auth': 'YOUR_SESSION_TOKEN' }
 }).then(res => res.json()).then(console.log);</pre>
         </div>
       </section>
@@ -246,18 +245,20 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
         <header class="section-header">
           <div>
             <h2 class="section-title">Service Spaces & App Templates</h2>
-            <p class="section-subtitle">Manage backend servers and one-tap templates</p>
+            <p class="section-subtitle">Check which Hearth services are available in this build</p>
           </div>
         </header>
-        <div class="spaces-grid" id="spaces-cards-container">
-          <article class="space-card">
-            <div class="space-header">
-              <span class="space-icon">💻</span>
-              <span class="pill-badge success">Running</span>
-            </div>
-            <h3 class="space-title">SSH / SFTP Server</h3>
-            <p class="space-meta">Port 2222 • SFTP Active</p>
-          </article>
+        <form id="website-form">
+          <h3>Host a website</h3>
+          <label for="site-html">Home page HTML</label>
+          <textarea id="site-html" rows="5" required maxlength="131072"></textarea>
+          <p>Publishing replaces the currently shared site. Anyone on your local network can open it on port 8088.</p>
+          <button type="submit">Publish page</button>
+          <button type="button" id="stop-site">Stop sharing</button>
+          <output id="site-status" aria-live="polite"></output>
+        </form>
+        <div class="spaces-grid" id="spaces-cards-container" aria-live="polite">
+          <p class="space-meta">Loading available Hearth services…</p>
         </div>
       </section>
 
@@ -266,21 +267,27 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
         <header class="section-header">
           <div>
             <h2 class="section-title">Hearth AI Assistant</h2>
-            <p class="section-subtitle">Claude-inspired warm paper local LLM chat interface</p>
+            <p class="section-subtitle">Choose a model below. Downloads are stored on the server phone in HEARTH/AI.</p>
           </div>
         </header>
-        <div class="ai-chat-container" style="background:#FAF9F5; padding:16px; border-radius:16px; border:1px solid #E6E3D8;">
-          <div id="ai-messages" class="ai-messages-list" style="max-height:350px; overflow-y:auto; margin-bottom:16px;">
-            <div class="ai-msg assistant" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:12px; border-radius:12px; margin-bottom:10px;">
-              <strong style="font-family:serif; color:#C96442;">Hearth AI Engine:</strong>
-              <p>Greetings! I am Hearth AI running on-device. How can I assist you with your servers, database, or Alpine container today?</p>
-            </div>
-          </div>
-          <form id="ai-chat-form" style="display:flex; gap:10px;">
-            <input type="text" id="ai-chat-input" placeholder="Ask Hearth AI..." style="flex:1; padding:12px; border-radius:24px; border:1px solid #E6E3D8;" required>
-            <button type="submit" class="button button-pill button-primary">Send</button>
-          </form>
-        </div>
+        <div id="ai-models" aria-live="polite"></div>
+        <p id="ai-download-status"></p>
+        <form id="local-chat-form">
+          <p>Service commands: /status, /services, /start-server, /stop-server, /backup, and /stop-site. Hearth only reports an action as complete after the local service confirms it.</p>
+          <label for="local-prompt">Message</label>
+          <textarea id="local-prompt" required maxlength="2000" rows="3"></textarea>
+          <button type="submit">Send</button>
+        </form>
+        <p id="local-answer" aria-live="polite"></p>
+        <form id="network-ai-form">
+          <p>Optional network AI: configure an OpenAI-compatible endpoint. Prompts leave the phone only when enabled.</p>
+          <label><input id="network-ai-enabled" type="checkbox"> Enable network AI</label>
+          <input id="network-ai-endpoint" type="url" placeholder="https://provider.example" autocomplete="off">
+          <input id="network-ai-model" type="text" placeholder="Model name" maxlength="128" autocomplete="off">
+          <input id="network-ai-key" type="password" placeholder="API key (stored locally)" autocomplete="off">
+          <button type="submit">Save network AI settings</button>
+          <span id="network-ai-status" aria-live="polite"></span>
+        </form>
       </section>
 
       <!-- SECTION 5: ROUTINES -->
@@ -288,57 +295,43 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
         <header class="section-header">
           <div>
             <h2 class="section-title">Automation Routines</h2>
-            <p class="section-subtitle">Configure trigger and action automation rules</p>
+            <p class="section-subtitle">Automation scheduling is not available in this build.</p>
           </div>
         </header>
-        <div class="routines-list">
-          <div class="routine-card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px; margin-bottom:12px;">
-            <h3 style="font-family:serif; margin-top:0;">Thermal Overheat Protection</h3>
-            <p>Trigger: Temperature > 45°C → Action: Telegram Alert & Throttle Workload</p>
-            <span class="pill-badge success">Active</span>
-          </div>
-        </div>
+        <div class="routines-list"><p class="section-subtitle">No runnable automation routines are configured in this build.</p></div>
       </section>
 
-      <!-- SECTION 6: SSH & TUNNELS -->
+      <!-- SECTION 6: REMOTE ACCESS -->
       <section id="tunnels" class="view">
         <header class="section-header">
           <div>
-            <h2 class="section-title">SSH & Zero-Trust Tunnels</h2>
-            <p class="section-subtitle">Cloudflare Tunnels and Tailscale VPN Status</p>
+            <h2 class="section-title">Remote access</h2>
+            <p class="section-subtitle">External SSH and tunnel providers are not configured in this build</p>
           </div>
         </header>
         <div class="tunnel-cards" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-          <div class="card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
-            <h3 style="margin-top:0;">Cloudflare Tunnel</h3>
-            <p>Status: <span class="text-success">Connected</span></p>
-            <code>hearth-edge.trycloudflare.com</code>
-          </div>
-          <div class="card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
-            <h3 style="margin-top:0;">Tailscale VPN</h3>
-            <p>Status: <span class="text-success">Connected</span></p>
-            <code>100.115.42.89</code>
+          <div class="card" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px; grid-column:1 / -1;">
+            <h3 style="margin-top:0;">Public tunnels are unavailable</h3>
+            <p>This build does not include a supported tunnel client. No public endpoint is active.</p>
           </div>
         </div>
       </section>
 
-      <!-- SECTION 7: ALPINE CONSOLE -->
+      <!-- SECTION 7: ANDROID HOST DIAGNOSTICS -->
       <section id="alpine" class="view">
         <header class="section-header">
           <div>
-            <h2 class="section-title">Alpine Linux Proot Console</h2>
-            <p class="section-subtitle">Interactive web terminal connected to proot-alpine</p>
+            <h2 class="section-title">Device Diagnostic Terminal</h2>
+            <p class="section-subtitle">Restricted read-only diagnostics on the Android host. No Alpine environment is installed.</p>
           </div>
         </header>
         <div class="terminal-window" style="background:#1E1E1E; border-radius:12px; padding:16px; color:#E0E0E0; font-family:monospace;">
           <div id="alpine-term-output" style="max-height:300px; overflow-y:auto;">
-            <div>root@hearth-alpine:~# neofetch</div>
-            <div style="color:#00BCD4;">OS: Alpine Linux v3.20 (aarch64)</div>
-            <div style="color:#4CAF50;">Status: Proot Container Active</div>
+            <div>Hearth diagnostic shell. Commands are restricted to safe host diagnostics.</div>
           </div>
           <form id="alpine-term-form" style="display:flex; margin-top:12px;">
-            <span style="color:#4CAF50;">root@hearth-alpine:~#&nbsp;</span>
-            <input type="text" id="alpine-term-input" style="flex:1; background:transparent; border:none; color:#FFFFFF; font-family:monospace;" placeholder="Type shell command...">
+            <span style="color:#4CAF50;">hearth$&nbsp;</span>
+            <input type="text" id="alpine-term-input" style="flex:1; background:transparent; border:none; color:#FFFFFF; font-family:monospace;" placeholder="Try: uname -a">
           </form>
         </div>
       </section>
@@ -347,14 +340,12 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
       <section id="vault" class="view">
         <header class="section-header">
           <div>
-            <h2 class="section-title">Snapshot Vault & GitHub Deploy</h2>
-            <p class="section-subtitle">Backups and auto-deploy webhook manager</p>
+            <h2 class="section-title">Snapshots</h2>
+            <p class="section-subtitle">Create and restore local database snapshots in the Android app's Vault.</p>
           </div>
         </header>
         <div class="vault-items-list">
-          <article class="vault-item" style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:12px;">
-            <strong>Weekly Auto Vault Snapshot (412 MB)</strong>
-          </article>
+          <p>Snapshot controls are available in the Android app.</p>
         </div>
       </section>
 
@@ -363,14 +354,11 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
         <header class="section-header">
           <div>
             <h2 class="section-title">Pulse Diagnostics</h2>
-            <p class="section-subtitle">Real-time system telemetry</p>
+            <p class="section-subtitle">This build exposes battery, temperature, storage, memory, uptime, and network status in Overview.</p>
           </div>
         </header>
         <div class="pulse-charts-grid">
-          <article class="chart-card">
-            <h3 class="card-title">Real-Time Processing Load</h3>
-            <canvas id="pulse-chart-canvas" width="600" height="240"></canvas>
-          </article>
+          <article class="chart-card"><p>CPU utilization is not available through the current Android telemetry API.</p></article>
         </div>
       </section>
 

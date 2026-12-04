@@ -14,11 +14,8 @@ enum class AlertSeverity {
 }
 
 data class AlertConfig(
-    val webhookUrl: String = "",
-    val telegramBotToken: String = "",
-    val telegramChatId: String = "",
     val enabledChannels: Set<AlertChannel> = AlertChannel.entries.toSet(),
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = false
 )
 
 data class AlertEvent(
@@ -27,6 +24,6 @@ data class AlertEvent(
     val message: String,
     val severity: AlertSeverity = AlertSeverity.WARNING,
     val timestampMillis: Long = System.currentTimeMillis(),
-    val sent: Boolean = true,
+    val sent: Boolean = false,
     val channel: AlertChannel
 )

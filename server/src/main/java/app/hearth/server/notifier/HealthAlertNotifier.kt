@@ -41,7 +41,7 @@ class HealthAlertNotifier @Inject constructor() {
             message = message,
             severity = severity,
             timestampMillis = System.currentTimeMillis(),
-            sent = true,
+            sent = false,
             channel = channel
         )
 
@@ -52,7 +52,7 @@ class HealthAlertNotifier @Inject constructor() {
     fun sendTestAlert(): AlertEvent? {
         return dispatchAlert(
             title = "Hearth Health Alert Test",
-            message = "Test alert successfully dispatched via Webhook / Telegram notification pipeline.",
+            message = "Test alert recorded locally; no delivery provider is configured.",
             severity = AlertSeverity.INFO,
             channel = AlertChannel.SERVER_OFFLINE
         )

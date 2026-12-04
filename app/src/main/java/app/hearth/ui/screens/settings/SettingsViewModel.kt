@@ -20,7 +20,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val batteryThermalManager: BatteryThermalManager,
     private val healthAlertNotifier: HealthAlertNotifier,
     private val snapshotManager: SnapshotManager,
@@ -65,6 +65,13 @@ class SettingsViewModel @Inject constructor(
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    fun selectBackupFolder(uri: android.net.Uri) {
+        context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        context.getSharedPreferences("backup-destination", Context.MODE_PRIVATE)
+            .edit().putString("tree", uri.toString()).apply()
+        snapshotManager.updateConfig(snapshotConfig.value.copy(backupTarget = app.hearth.core.model.BackupTarget.REMOTE_CLOUD))
     }
 
     fun updateSnapshotConfig(config: SnapshotConfig) {

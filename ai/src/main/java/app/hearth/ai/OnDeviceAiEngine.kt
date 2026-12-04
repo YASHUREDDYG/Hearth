@@ -1,113 +1,228 @@
 package app.hearth.ai
 
-import app.hearth.core.model.AiChatMessage
-import app.hearth.core.model.AiModelInfo
-import app.hearth.core.model.AiRole
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flow
-import javax.inject.Inject
-import javax.inject.Singleton
+import android.content.Context
+import app.hearth.core.model.*
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import java.io.File
+import java.net.URL
+import java.net.HttpURLConnection
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.*
+import org.json.JSONArray
+import org.json.JSONObject
 
-@Singleton
-class OnDeviceAiEngine @Inject constructor() {
-
-    private val availableModelsList = listOf(
-        AiModelInfo("tinyllama-1.1b", "TinyLlama 1.1B Chat", "1.1B params", isDownloaded = true, downloadSizeBytes = 637 * 1024 * 1024L, contextLength = 2048),
-        AiModelInfo("llama-3-8b", "Llama-3-8B-Instruct (Q4_K_M)", "8.0B params", isDownloaded = true, downloadSizeBytes = 4300 * 1024 * 1024L, contextLength = 8192),
-        AiModelInfo("phi-3-mini", "Phi-3-Mini 4K Instruct", "3.8B params", isDownloaded = false, downloadSizeBytes = 2300 * 1024 * 1024L, contextLength = 4096),
-        AiModelInfo("qwen-2.5-0.5b", "Qwen 2.5 0.5B Instruct", "0.5B params", isDownloaded = false, downloadSizeBytes = 390 * 1024 * 1024L, contextLength = 32768)
+class OnDeviceAiEngine(private val context: Context) {
+    data class ModelSpec(val id: String, val name: String, val parameters: String, val bytes: Long, val sha: String, val url: String)
+    val specs = listOf(
+        ModelSpec("smollm2-135m", "SmolLM2 135M", "135M", MODEL_SIZE, SHA, MODEL_URL),
+        ModelSpec("smollm2-360m", "SmolLM2 360M", "360M", 373719040L, "8e2834da211b439751af968ed650febdde5a8cb8d88bc6c1a3059f049caa5c2e", "https://huggingface.co/litert-community/SmolLM2-360M-Instruct/resolve/327625a06971d1333da38549f7680e30ced80a6e/SmolLM2_360M_instruct.litertlm"),
     )
+    val modelDirectory = File(context.filesDir, "HEARTH/AI").apply { check(isDirectory || mkdirs()) }
+    private fun file(id: String) = File(modelDirectory, "$id.litertlm")
+    init {
+        val old = File(context.filesDir, "SmolLM2-135M.litertlm")
+        if (old.isFile && !file("smollm2-135m").exists()) check(old.renameTo(file("smollm2-135m")))
+    }
+    private fun info(spec: ModelSpec) = AiModelInfo(spec.id, spec.name, spec.parameters, file(spec.id).isFile)
+    private val selectionFile = File(modelDirectory, "selected.txt")
+    private val selected = MutableStateFlow(run {
+        val storedId = runCatching { selectionFile.readText().trim() }.getOrNull()
+        val stored = specs.find { it.id == storedId && file(it.id).isFile }
+        val installed = specs.firstOrNull { file(it.id).isFile }
+        info(stored ?: installed ?: specs.first { it.id == "smollm2-135m" })
+    })
+    val activeModel = selected.asStateFlow()
+    private val catalog = MutableStateFlow(specs.map(::info))
+    val availableModels = catalog.asStateFlow()
+    val downloadingId = MutableStateFlow<String?>(null)
+    val downloadError = MutableStateFlow<String?>(null)
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    fun requestDownload(id: String) {
+        require(specs.any { it.id == id }) { "Unknown model" }
+        scope.launch { try { downloadModel(id).collect {} } catch (e: Exception) { downloadError.value = e.message } }
+    }
+    @Volatile var serviceAction: ((String) -> String)? = null
 
-    private val _availableModels = MutableStateFlow<List<AiModelInfo>>(availableModelsList)
-    val availableModels: StateFlow<List<AiModelInfo>> = _availableModels.asStateFlow()
+    private val history = MutableStateFlow<List<AiChatMessage>>(emptyList())
+    val chatHistory = history.asStateFlow()
+    private val downloading = AtomicBoolean(false)
+    private val generating = AtomicBoolean(false)
+    private val memory = MemoryEngine(context)
+    private val networkPreferences = context.getSharedPreferences("hearth_ai_network", Context.MODE_PRIVATE)
+    private val _networkEnabled = MutableStateFlow(networkPreferences?.getBoolean("enabled", false) ?: false)
+    val networkEnabled: StateFlow<Boolean> = _networkEnabled.asStateFlow()
+    val downloadProgress = MutableStateFlow<Float?>(null)
 
-    private val _activeModel = MutableStateFlow<AiModelInfo>(availableModelsList[0])
-    val activeModel: StateFlow<AiModelInfo> = _activeModel.asStateFlow()
-
-    private val initialChatHistory = listOf(
-        AiChatMessage(role = AiRole.SYSTEM, text = "You are Hearth AI, an intelligent warm-paper server assistant running locally on-device."),
-        AiChatMessage(role = AiRole.ASSISTANT, text = "Greetings! I am Hearth AI, powered by your local device model. How can I assist you with your servers, Alpine Linux container, SSH, or routines today?")
-    )
-
-    private val _chatHistory = MutableStateFlow<List<AiChatMessage>>(initialChatHistory)
-    val chatHistory: StateFlow<List<AiChatMessage>> = _chatHistory.asStateFlow()
-
-    private val _isGenerating = MutableStateFlow(false)
-    val isGenerating: StateFlow<Boolean> = _isGenerating.asStateFlow()
-
-    private val _downloadProgress = MutableStateFlow<Float?>(null)
-    val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
-
-    fun selectModel(modelId: String) {
-        val model = _availableModels.value.find { it.id == modelId }
-        if (model != null) {
-            _activeModel.value = model
-        }
+    @Synchronized
+    fun selectModel(id: String) {
+        val spec = specs.find { it.id == id } ?: return
+        check(!generating.get()) { "Wait for the current answer before switching models" }
+        selectionFile.writeText(id)
+        selected.value = info(spec)
+        clearChat()
     }
 
-    fun downloadModel(modelId: String): Flow<Float> = flow {
-        _downloadProgress.value = 0.0f
-        for (i in 1..10) {
-            delay(150)
-            val progress = i * 0.10f
-            _downloadProgress.value = progress
-            emit(progress)
-        }
-        _downloadProgress.value = null
-        _availableModels.value = _availableModels.value.map {
-            if (it.id == modelId) it.copy(isDownloaded = true) else it
-        }
-    }
-
-    fun sendChatMessage(promptText: String): Flow<String> = flow {
-        if (promptText.isBlank()) return@flow
-
-        val userMessage = AiChatMessage(role = AiRole.USER, text = promptText)
-        _chatHistory.value = _chatHistory.value + userMessage
-
-        _isGenerating.value = true
-
-        val responseContent = generateResponseFor(promptText, _activeModel.value.name)
-        val assistantMessage = AiChatMessage(role = AiRole.ASSISTANT, text = "")
-
-        _chatHistory.value = _chatHistory.value + assistantMessage
-        val currentId = assistantMessage.id
-
-        val words = responseContent.split(" ")
-        var accumulated = ""
-        for (word in words) {
-            delay(40)
-            accumulated = if (accumulated.isEmpty()) word else "$accumulated $word"
-            _chatHistory.value = _chatHistory.value.map { msg ->
-                if (msg.id == currentId) msg.copy(text = accumulated) else msg
+    fun downloadModel(id: String) = flow {
+        val spec = specs.first { it.id == id }
+        val modelFile = file(id)
+        if (modelFile.exists() || !downloading.compareAndSet(false, true)) return@flow
+        val tmp = File(modelDirectory, "$id.download")
+        try {
+            downloadingId.value = id
+            downloadError.value = null
+            check(modelDirectory.usableSpace > spec.bytes + 64 * 1024 * 1024) { "Insufficient phone storage for this model" }
+            downloadProgress.value = 0f
+            val connection = URL(spec.url).openConnection().apply { connectTimeout = 15000; readTimeout = 30000 }
+            val hash = MessageDigest.getInstance("SHA-256")
+            var count = 0L
+            connection.getInputStream().use { input ->
+                tmp.outputStream().use { output ->
+                    val bytes = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(bytes)
+                        if (n < 0) break
+                        count += n
+                        check(count <= spec.bytes)
+                        hash.update(bytes, 0, n)
+                        output.write(bytes, 0, n)
+                        downloadProgress.value = count.toFloat() / spec.bytes
+                    }
+                }
             }
-            emit(accumulated)
+            check(count == spec.bytes && hash.digest().joinToString("") { "%02x".format(it) } == spec.sha) { "Model download failed verification" }
+            check(tmp.renameTo(modelFile)) { "Could not save model" }
+            catalog.value = specs.map(::info)
+            if (selected.value.id == id) selected.value = info(spec)
+            emit(1f)
+        } finally {
+            tmp.delete()
+            downloadProgress.value = null
+            downloadingId.value = null
+            downloading.set(false)
         }
+    }.flowOn(Dispatchers.IO)
 
-        _isGenerating.value = false
+    fun generate(prompt: String, prior: List<AiChatMessage> = emptyList()): String {
+        val normalizedPrompt = prompt.trim().lowercase()
+        val multiplication = Regex("(?:what is )?(\\d{1,9})\\s*(?:x|×|multiplied by)\\s*(\\d{1,9})").find(normalizedPrompt)
+        if (multiplication != null) {
+            val left = multiplication.groupValues[1].toLong()
+            val right = multiplication.groupValues[2].toLong()
+            return "${left * right}."
+        }
+        val command = when (prompt.trim().lowercase()) {
+            "/status", "check hearth status", "what is the server status" -> "/status"
+            "/services", "list hearth services", "what services are available" -> "/services"
+            "/telemetry", "show telemetry", "show device health", "battery status" -> "/telemetry"
+            "/diagnostics", "run diagnostics", "diagnose hearth" -> "/diagnostics"
+            "/database", "show database status", "list database collections" -> "/database"
+            "/website", "show website status", "is the website running" -> "/website"
+            "/privileges", "show permissions", "show privilege status", "is root available" -> "/privileges"
+            "/start-server", "start hearth server" -> "/start-server"
+            "/stop-server", "stop hearth server" -> "/stop-server"
+            "/backup", "create a backup", "back up hearth" -> "/backup"
+            "/stop-site", "stop website sharing" -> "/stop-site"
+            else -> null
+        }
+        if (command != null) return serviceAction?.invoke(command) ?: error("Start the Hearth server to use service actions.")
+        if (_networkEnabled.value) return generateRemote(prompt, prior)
+        val modelFile = file(selected.value.id)
+        check(modelFile.isFile) { "Download the selected model in the AI screen first." }
+        require(prompt.isNotBlank() && prompt.length <= 2000) { "Enter up to 2,000 characters." }
+        check(generating.compareAndSet(false, true)) { "The model is answering another request." }
+        try {
+                Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), maxNumTokens = 256, cacheDir = context.cacheDir.absolutePath)).use { engine ->
+                engine.initialize()
+                val messages = prior.map {
+                    when (it.role) {
+                        AiRole.USER -> com.google.ai.edge.litertlm.Message.user(it.text)
+                        AiRole.ASSISTANT -> com.google.ai.edge.litertlm.Message.model(it.text)
+                        else -> throw IllegalArgumentException("Unsupported message role")
+                    }
+                }
+                val conversationConfig = com.google.ai.edge.litertlm.ConversationConfig(
+                    systemInstruction = com.google.ai.edge.litertlm.Contents.of(
+                        "You are Hearth Assistant. Answer the user's question directly and accurately. " +
+                            "You may explain Hearth status and local server administration. " +
+                            "Never claim that an action ran unless the command result confirms it."
+                    ),
+                    initialMessages = messages,
+                    samplerConfig = com.google.ai.edge.litertlm.SamplerConfig(
+                        topK = 40,
+                        topP = 0.9,
+                        temperature = 0.2,
+                        seed = 7
+                    )
+                )
+                engine.createConversation(conversationConfig).use { return it.sendMessage(prompt).toString() }
+            }
+        } finally { generating.set(false) }
     }
 
-    fun clearChat() {
-        _chatHistory.value = listOf(initialChatHistory[0])
+    fun configureNetwork(enabled: Boolean, endpoint: String, apiKey: String, model: String) {
+        val normalizedEndpoint = endpoint.trim().removeSuffix("/")
+        require(normalizedEndpoint.startsWith("https://") || normalizedEndpoint.startsWith("http://")) { "Network endpoint must use http or https." }
+        require(model.isNotBlank() && model.length <= 128) { "Enter a valid remote model name." }
+        networkPreferences?.edit()?.putBoolean("enabled", enabled)?.putString("endpoint", normalizedEndpoint)
+            ?.putString("api_key", apiKey)?.putString("model", model)?.apply()
+        _networkEnabled.value = enabled
     }
 
-    private fun generateResponseFor(prompt: String, modelName: String): String {
-        val p = prompt.lowercase()
-        return when {
-            p.contains("alpine") || p.contains("proot") ->
-                "Alpine Linux proot container is healthy and running kernel 6.1.0-hearth. You can install software using `apk add <pkg>` or run commands in the Terminal screen."
-            p.contains("ssh") || p.contains("port") ->
-                "SSH Server is listening on port 2222 with SFTP enabled. Authorized keys are configured and active sessions can be monitored under Spaces."
-            p.contains("routine") || p.contains("automation") ->
-                "Routine Engine is active. 4 automation routines are registered, including Thermal Overheat Protection (45.0°C limit) and Nightly Snapshot Vault."
-            p.contains("tunnel") || p.contains("tailscale") ->
-                "Cloudflare Tunnel is connected to `hearth-edge.trycloudflare.com` and Tailscale VPN is active with IP `100.115.42.89`."
-            else ->
-                "I am running on $modelName. Based on current system metrics, CPU utilization is low (14.5%), memory is at 2.1GB / 8GB, and temperature is 34.2°C."
+    fun networkConfig(): JSONObject = JSONObject().apply {
+        put("enabled", _networkEnabled.value)
+        put("endpoint", networkPreferences?.getString("endpoint", "") ?: "")
+        put("model", networkPreferences?.getString("model", "") ?: "")
+        put("configured", !networkPreferences?.getString("endpoint", "").isNullOrBlank())
+    }
+
+    private fun generateRemote(prompt: String, prior: List<AiChatMessage>): String {
+        val endpoint = networkPreferences?.getString("endpoint", "")?.trim().orEmpty()
+        val apiKey = networkPreferences?.getString("api_key", "")?.trim().orEmpty()
+        val model = networkPreferences?.getString("model", "")?.trim().orEmpty()
+        require(endpoint.isNotBlank() && model.isNotBlank()) { "Configure a remote AI endpoint and model first." }
+        val messages = JSONArray().apply {
+            put(JSONObject().put("role", "system").put("content", "You are Hearth Assistant. Use supplied context, distinguish facts from assumptions, and never claim an action ran without confirmation."))
+            prior.takeLast(6).forEach { put(JSONObject().put("role", if (it.role == AiRole.USER) "user" else "assistant").put("content", it.text)) }
+            put(JSONObject().put("role", "user").put("content", prompt))
         }
+        val body = JSONObject().put("model", model).put("messages", messages).put("temperature", 0.2).put("stream", false).toString()
+        val connection = (URL(if (endpoint.endsWith("/chat/completions")) endpoint else "$endpoint/v1/chat/completions").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 60000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer $apiKey")
+        }
+        return try {
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val response = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            check(connection.responseCode in 200..299) { "Remote AI request failed (${connection.responseCode})" }
+            JSONObject(response).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
+        } finally { connection.disconnect() }
+    }
+
+    init { history.value = memory.load() }
+
+    fun sendChatMessage(prompt: String) = flow {
+        val answer = generate(prompt, history.value.takeLast(4))
+        history.value += AiChatMessage(role = AiRole.USER, text = prompt)
+        history.value += AiChatMessage(role = AiRole.ASSISTANT, text = answer)
+        memory.save(history.value)
+        emit(answer)
+    }.flowOn(Dispatchers.IO)
+
+    fun clearChat() { history.value = emptyList(); memory.clear() }
+
+    companion object {
+        private const val MODEL_SIZE = 142819328L
+        private const val SHA = "ccdc5c85735743f081b7d44ca309cab569f76c0f2f0e8e163449a63721969c37"
+        private const val MODEL_URL = "https://huggingface.co/litert-community/SmolLM2-135M-Instruct/resolve/f7e76881373410af03873a1d92e939495ba98f7b/SmolLM2_135M_Instruct.litertlm"
     }
 }

@@ -18,10 +18,12 @@ android {
 }
 
 dependencies {
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+    implementation("androidx.documentfile:documentfile:1.1.0")
+    implementation(project(":ai"))
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     ksp(libs.hilt.android.compiler)
     implementation(libs.kotlinx.coroutines.core)
     implementation(project(":core"))
-    implementation(project(":ai"))
 }

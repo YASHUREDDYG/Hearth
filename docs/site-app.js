@@ -1,10 +1,9 @@
 /**
- * HEARTH - Interactive Website & Mockup Animation Controller
+ * Hearth Pages FAQ interactions
  */
 
 document.addEventListener('DOMContentLoaded', () => {
   initFaqAccordion();
-  initLiquidWaveAnimation();
 });
 
 /**
@@ -44,48 +43,3 @@ function initFaqAccordion() {
   });
 }
 
-/**
- * Animated SVG Liquid Wave Height Controller
- * Dynamically computes liquid sine wave motion inside phone mockup gauges.
- */
-function initLiquidWaveAnimation() {
-  const batteryWavePath = document.getElementById('battery-wave-path');
-  const thermalWavePath = document.getElementById('thermal-wave-path');
-
-  if (!batteryWavePath && !thermalWavePath) return;
-
-  let step = 0;
-
-  function generateSinePath(width, height, fillLevel, amplitude, frequency, offset) {
-    const waterY = height * (1 - fillLevel);
-    let path = `M 0 ${height} L 0 ${waterY}`;
-
-    for (let x = 0; x <= width; x += 5) {
-      const y = waterY + Math.sin((x * frequency) + offset) * amplitude;
-      path += ` L ${x} ${y}`;
-    }
-
-    path += ` L ${width} ${height} Z`;
-    return path;
-  }
-
-  function animate() {
-    step += 0.04;
-
-    if (batteryWavePath) {
-      // Battery gauge: Fill level 82%, subtle calm wave
-      const pathData = generateSinePath(120, 70, 0.82, 3.5, 0.05, step);
-      batteryWavePath.setAttribute('d', pathData);
-    }
-
-    if (thermalWavePath) {
-      // Thermal Sentry gauge: Fill level 38%, slightly faster wave
-      const pathData = generateSinePath(120, 70, 0.38, 2.5, 0.07, step * 1.2);
-      thermalWavePath.setAttribute('d', pathData);
-    }
-
-    requestAnimationFrame(animate);
-  }
-
-  requestAnimationFrame(animate);
-}

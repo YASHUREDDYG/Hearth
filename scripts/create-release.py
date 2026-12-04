@@ -1,72 +1,84 @@
 #!/usr/bin/env python3
-"""
-Automated GitHub Release creation script for Hearth.
-Utilizes GitHub CLI (gh) to create release v1.0.0 and upload app-hearth-latest.apk.
-"""
+"""Prepare or explicitly publish a Hearth GitHub release."""
 
-import os
-import sys
+import argparse
+import re
 import subprocess
+import sys
+from pathlib import Path
 
-REPO_NAME = "yashwanth4545/Hearth"
-TAG = "v1.0.0"
-TITLE = "Hearth v1.0.0 - Initial Release"
-APK_PATH = os.path.join("docs", "app-hearth-latest.apk")
 
-RELEASE_NOTES = """# 🫀 Hearth v1.0.0 - Initial Release
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", required=True, help="GitHub repository in OWNER/NAME form")
+    parser.add_argument("--tag", required=True, help="Release tag, for example v1.2.3")
+    parser.add_argument("--apk", required=True, type=Path, help="Signed APK to attach")
+    parser.add_argument("--title", help="Release title (defaults to Hearth <tag>)")
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="Create the release. Without this flag, only print the command that would run.",
+    )
+    return parser.parse_args()
 
-*Give your old phone a new home.*
 
-We are excited to announce the initial release of **Hearth**! Hearth transforms legacy Android smartphones and tablets into dedicated, modern, cloud-independent smart home hubs.
+def main() -> int:
+    args = parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repo):
+        print("--repo must use OWNER/NAME form", file=sys.stderr)
+        return 2
+    if not re.fullmatch(r"v\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?", args.tag):
+        print("--tag must be a semantic version tag such as v1.2.3", file=sys.stderr)
+        return 2
 
-### ✨ Highlights & Features
-- **📱 100% Jetpack Compose UI**: Built with modern declarative Jetpack Compose, Material Design 3 Expressive components, and Navigation 3.
-- **🌐 Embedded Web Dashboard (`:server`)**: Local HTTP & WebSocket web server running on port 8080.
-- **🔗 P2P Node Clustering (`:cluster`)**: Automatic mDNS/NSD local network peer discovery to sync state across wall-mounted devices.
-- **⚡ On-Device AI & Sensor Rules Engine (`:ai`)**: Execute local rules using battery state, ambient thermal sensors, and clock signals.
-- **🌊 AGSL Liquid Shader Visuals (`:ui`)**: Android Graphic Shader Language runtime shader background rendering fluid motion effects.
-- **♿ Inclusive Accessibility & Thermal Management**: 48dp touch targets, TalkBack support, WCAG AA contrast compliance, and thermal throttling.
+    apk_path = args.apk.resolve()
+    if not apk_path.is_file() or apk_path.suffix.lower() != ".apk":
+        print(f"APK not found: {apk_path}", file=sys.stderr)
+        return 2
+    with apk_path.open("rb") as apk:
+        if apk.read(4) != b"PK\x03\x04":
+            print("The selected file does not look like a valid APK archive", file=sys.stderr)
+            return 2
 
-### 📥 Installation Instructions
-1. Download `app-hearth-latest.apk` from the Assets section below.
-2. Enable **Install from Unknown Sources** on your Android device (Android 8.0+ / API 26 required).
-3. Open the APK file on your device to complete installation.
-"""
-
-def main():
-    print(f"🚀 Preparing GitHub Release {TAG} for {REPO_NAME}...")
-
-    if not os.path.exists(APK_PATH):
-        print(f"❌ Error: Asset APK not found at {APK_PATH}")
-        sys.exit(1)
-
-    print(f"✓ Asset found: {APK_PATH}")
-
-    # Check if gh CLI is installed
-    try:
-        subprocess.run(["gh", "--version"], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    except (subprocess.SubprocessError, FileNotFoundError):
-        print("❌ Error: GitHub CLI ('gh') is not installed or not in PATH.")
-        print("   Please install 'gh' or refer to docs/RELEASE_INSTRUCTIONS.md for web interface steps.")
-        sys.exit(1)
-
-    # Create release command
-    cmd = [
-        "gh", "release", "create", TAG, APK_PATH,
-        "--repo", REPO_NAME,
-        "--title", TITLE,
-        "--notes", RELEASE_NOTES,
-        "--latest"
+    title = args.title or f"Hearth {args.tag}"
+    notes = (
+        f"Hearth {args.tag}. See the repository README and feature matrix for the capabilities "
+        "and availability limits of this build."
+    )
+    command = [
+        "gh", "release", "create", args.tag, str(apk_path),
+        "--repo", args.repo,
+        "--title", title,
+        "--notes", notes,
+        "--latest",
     ]
+    if not args.publish:
+        print("Dry run only; no release was created.")
+        print(subprocess.list2cmdline(command))
+        print("Pass --publish to create this release.")
+        return 0
 
-    print("Running command:", " ".join(cmd))
     try:
-        subprocess.run(cmd, check=True)
-        print(f"🎉 Release {TAG} created successfully!")
-        print(f"🔗 View release: https://github.com/{REPO_NAME}/releases/tag/{TAG}")
-    except subprocess.CalledProcessError as e:
-        print(f"❌ Failed to create release: {e}")
-        sys.exit(1)
+        subprocess.run(["gh", "auth", "status"], check=True)
+        existing = subprocess.run(
+            ["gh", "release", "view", args.tag, "--repo", args.repo],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if existing.returncode == 0:
+            print(f"Release {args.tag} already exists in {args.repo}", file=sys.stderr)
+            return 2
+        subprocess.run(command, check=True)
+    except FileNotFoundError:
+        print("GitHub CLI (gh) is required", file=sys.stderr)
+        return 2
+    except subprocess.CalledProcessError as error:
+        print(f"Release command failed with exit code {error.returncode}", file=sys.stderr)
+        return error.returncode or 1
+    print(f"Published {args.repo} release {args.tag}")
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

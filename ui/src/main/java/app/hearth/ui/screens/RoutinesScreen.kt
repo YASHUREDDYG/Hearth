@@ -24,35 +24,7 @@ import app.hearth.ui.theme.HearthTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutinesScreen(
-    routines: List<Routine> = listOf(
-        Routine(
-            id = "rt-01",
-            name = "Thermal Overheat Protection",
-            triggerType = TriggerType.THERMAL_OVERHEAT,
-            triggerCondition = "Temperature > 45.0°C",
-            actionType = ActionType.TELEGRAM_ALERT,
-            actionDetail = "Send Telegram alert & throttle workload",
-            isEnabled = true
-        ),
-        Routine(
-            id = "rt-02",
-            name = "Nightly Snapshot Vault",
-            triggerType = TriggerType.SCHEDULED_TIME,
-            triggerCondition = "Daily at 02:00 AM",
-            actionType = ActionType.SNAPSHOT_BACKUP,
-            actionDetail = "Create automated full snapshot",
-            isEnabled = true
-        ),
-        Routine(
-            id = "rt-03",
-            name = "Battery Full Safety Pause",
-            triggerType = TriggerType.BATTERY_THRESHOLD,
-            triggerCondition = "Battery Level >= 80%",
-            actionType = ActionType.RESTART_SERVICE,
-            actionDetail = "Pause charging & restart SSH daemon",
-            isEnabled = false
-        )
-    ),
+    routines: List<Routine> = emptyList(),
     onToggleRoutine: (String) -> Unit = {},
     onDeleteRoutine: (String) -> Unit = {},
     onCreateRoutine: (Routine) -> Unit = {}
@@ -84,6 +56,7 @@ fun RoutinesScreen(
             )
         },
         floatingActionButton = {
+            if (routines.isNotEmpty()) {
             ExtendedFloatingActionButton(
                 onClick = { showCreateDialog = true },
                 icon = { Icon(Icons.Rounded.Add, contentDescription = "Add Routine") },
@@ -91,6 +64,7 @@ fun RoutinesScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -102,6 +76,15 @@ fun RoutinesScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {
+            if (routines.isEmpty()) {
+                item {
+                    Text(
+                        text = "Automation scheduling and actions are not available in this build. No routines are running.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
             items(routines) { routine ->
                 RoutineCard(
                     routine = routine,

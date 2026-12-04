@@ -337,8 +337,8 @@ fun HearthApp() {
                             userRole = userRole,
                             batteryState = batteryState,
                             telemetry = telemetry,
-                            isServerRunning = homeVm?.isServerRunning ?: true,
-                            sessionPin = homeVm?.sessionPin ?: "123456",
+                            isServerRunning = homeVm?.isServerRunning ?: false,
+                            sessionPin = homeVm?.sessionPin ?: "******",
                             templates = templates,
                             snapshots = snapshots,
                             isRooted = isRooted,
@@ -349,13 +349,7 @@ fun HearthApp() {
                     }
 
                     "spaces" -> {
-                        val services = spacesVm?.services?.collectAsState()?.value ?: listOf(
-                            app.hearth.ui.screens.ServiceControlItem("ssh", "SSH / SFTP Server", "Secure Terminal Access", Icons.Rounded.Terminal, true, "Port 2222"),
-                            app.hearth.ui.screens.ServiceControlItem("cloudflare", "Cloudflare Tunnel", "Public HTTPS Zero-Trust Domain", Icons.Rounded.Cloud, true, "hearth-edge.trycloudflare.com"),
-                            app.hearth.ui.screens.ServiceControlItem("tailscale", "Tailscale VPN", "Mesh VPN Network", Icons.Rounded.VpnKey, true, "100.115.42.89"),
-                            app.hearth.ui.screens.ServiceControlItem("alpine", "Alpine Linux Proot", "Chrooted Linux Environment", Icons.Rounded.Layers, true, "v3.20 (42 pkgs)"),
-                            app.hearth.ui.screens.ServiceControlItem("web", "Web Deploy Server", "Static & Node.js Hosting", Icons.Rounded.Public, true, "Port 8080")
-                        )
+                        val services = spacesVm?.services?.collectAsState()?.value ?: emptyList()
                         val templates = spacesVm?.templates?.collectAsState()?.value ?: app.hearth.core.model.PresetAppTemplates.defaultTemplates
                         SpacesScreen(
                             services = services,
@@ -371,18 +365,16 @@ fun HearthApp() {
                     }
 
                     "ai" -> {
-                        val activeModel = aiVm?.activeModel?.collectAsState()?.value ?: app.hearth.core.model.AiModelInfo("llama-3-8b", "Llama-3-8B-Instruct", "8.0B", true)
-                        val availableModels = aiVm?.availableModels?.collectAsState()?.value ?: listOf(
-                            app.hearth.core.model.AiModelInfo("tinyllama-1.1b", "TinyLlama 1.1B Chat", "1.1B", true),
-                            app.hearth.core.model.AiModelInfo("llama-3-8b", "Llama-3-8B-Instruct", "8.0B", true),
-                            app.hearth.core.model.AiModelInfo("phi-3-mini", "Phi-3-Mini 4K Instruct", "3.8B", false)
-                        )
+                        val activeModel = aiVm?.activeModel?.collectAsState()?.value ?: app.hearth.core.model.AiModelInfo("unavailable", "No local model", "", false)
+                        val availableModels = aiVm?.availableModels?.collectAsState()?.value ?: emptyList()
                         val messages = aiVm?.messages?.collectAsState()?.value ?: listOf(
-                            app.hearth.core.model.AiChatMessage(role = app.hearth.core.model.AiRole.ASSISTANT, text = "Hello! I am Hearth AI, running on-device. How can I assist your home server today?")
+                            app.hearth.core.model.AiChatMessage(role = app.hearth.core.model.AiRole.ASSISTANT, text = "No local inference runtime is installed in this build.")
                         )
                         val isGenerating = aiVm?.isGenerating?.collectAsState()?.value ?: false
 
                         AiChatScreen(
+                            progress = aiVm?.progress?.collectAsState()?.value,
+                            onDownload = { aiVm?.download() },
                             activeModel = activeModel,
                             availableModels = availableModels,
                             messages = messages,
@@ -439,12 +431,14 @@ fun HearthApp() {
                         val telemetryState = pulseVm?.telemetry?.collectAsState()?.value ?: app.hearth.core.telemetry.SystemTelemetry()
                         val thermal = pulseVm?.thermalState?.collectAsState()?.value ?: batteryState
 
+                        val hasRam = telemetryState.ramTotalBytes > 0 && telemetryState.ramAvailableBytes >= 0
+                        val hasStorage = telemetryState.totalStorageBytes > 0 && telemetryState.usableStorageBytes >= 0
                         PulseScreen(
-                            cpuPercent = 18.5f,
-                            ramUsedGb = ((telemetryState.ramTotalBytes - telemetryState.ramAvailableBytes) / (1024f * 1024f * 1024f)),
-                            ramTotalGb = (telemetryState.ramTotalBytes / (1024f * 1024f * 1024f)),
-                            storageUsedGb = ((telemetryState.totalStorageBytes - telemetryState.usableStorageBytes) / (1024f * 1024f * 1024f)),
-                            storageTotalGb = (telemetryState.totalStorageBytes / (1024f * 1024f * 1024f)),
+                            cpuPercent = -1f,
+                            ramUsedGb = if (hasRam) ((telemetryState.ramTotalBytes - telemetryState.ramAvailableBytes).coerceAtLeast(0L) / (1024f * 1024f * 1024f)) else -1f,
+                            ramTotalGb = if (hasRam) (telemetryState.ramTotalBytes / (1024f * 1024f * 1024f)) else -1f,
+                            storageUsedGb = if (hasStorage) ((telemetryState.totalStorageBytes - telemetryState.usableStorageBytes).coerceAtLeast(0L) / (1024f * 1024f * 1024f)) else -1f,
+                            storageTotalGb = if (hasStorage) (telemetryState.totalStorageBytes / (1024f * 1024f * 1024f)) else -1f,
                             thermalState = thermal,
                             onKillProcess = { pid -> pulseVm?.killProcess(pid) }
                         )
@@ -480,23 +474,7 @@ fun HearthApp() {
                     }
 
                     "settings" -> {
-                        if (settingsVm != null) {
-                            app.hearth.ui.screens.settings.SettingsScreen(viewModel = settingsVm)
-                        } else {
-                            SettingsScreenContent(
-                                sentryConfig = app.hearth.core.model.SentryConfig(),
-                                alertConfig = app.hearth.core.model.AlertConfig(),
-                                snapshotConfig = app.hearth.core.model.SnapshotConfig(),
-                                alertHistoryCount = 0,
-                                testAlertStatus = null,
-                                isRooted = isRooted,
-                                batteryState = batteryState,
-                                onUpdateSentryConfig = {},
-                                onUpdateAlertConfig = {},
-                                onUpdateSnapshotConfig = {},
-                                onSendTestAlert = {}
-                            )
-                        }
+                        app.hearth.ui.screens.settings.SettingsScreen(viewModel = settingsVm)
                     }
 
                     else -> {
@@ -504,8 +482,8 @@ fun HearthApp() {
                             userRole = userRole,
                             batteryState = batteryState,
                             telemetry = telemetry,
-                            isServerRunning = homeVm?.isServerRunning ?: true,
-                            sessionPin = homeVm?.sessionPin ?: "123456",
+                            isServerRunning = homeVm?.isServerRunning ?: false,
+                            sessionPin = homeVm?.sessionPin ?: "******",
                             templates = emptyList(),
                             snapshots = emptyList(),
                             isRooted = isRooted,

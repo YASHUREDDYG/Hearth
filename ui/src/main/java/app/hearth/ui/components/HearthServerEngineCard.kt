@@ -393,7 +393,7 @@ fun HearthServerEngineCard(
                         },
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.height(34.dp)
+                        modifier = Modifier.heightIn(min = 34.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
@@ -408,6 +408,15 @@ fun HearthServerEngineCard(
                     }
                 }
             }
+
+            TextButton(enabled = isServerRunning, onClick = {
+                val uri = android.net.Uri.parse("http://127.0.0.1:$port/")
+                try {
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    Toast.makeText(context, "Install a browser to open the dashboard.", Toast.LENGTH_SHORT).show()
+                }
+            }) { Text("Open dashboard on this phone") }
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 14.dp),
@@ -471,7 +480,7 @@ fun HearthServerEngineCard(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "Important: Ensure your laptop is on the same Wi-Fi network ($subnetPrefix) and type $wifiUrlFormatted, OR enable the Global HTTPS Relay below to connect across different networks!",
+                                    text = "Connect your laptop to the same Wi-Fi network ($subnetPrefix), then open $wifiUrlFormatted.",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontSize = 11.5.sp,
                                         lineHeight = 15.sp,
@@ -509,26 +518,18 @@ fun HearthServerEngineCard(
                     )
                     Column {
                         Text(
-                            text = "Global P2P / Cellular HTTPS Relay",
+                            text = "Static site tunnel",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Global access via 4G/5G or AP Isolation",
+                            text = "Open Settings → Termux tools to share a static site.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
 
-                Switch(
-                    checked = isGlobalTunnelActive || isConnecting,
-                    onCheckedChange = { checked ->
-                        haptics.performClick()
-                        onToggleGlobalTunnel?.invoke(checked)
-                    },
-                    enabled = true
-                )
             }
 
             // Connecting Progress Spinner Box (When Tunnel is connecting)
@@ -686,7 +687,7 @@ fun HearthServerEngineCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Connect via Wi-Fi IP, hearth-server.local (mDNS), Mobile Hotspot, or Global HTTPS Relay when on Mobile Data.",
+                        text = "Use the phone’s Wi-Fi address from a device on the same trusted network.",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontWeight = FontWeight.Medium,
                             lineHeight = 16.sp
@@ -698,7 +699,7 @@ fun HearthServerEngineCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Prominent "🔍 Network Connection Diagnostics" Button
+            // Prominent "Network diagnostics" Button
             OutlinedButton(
                 onClick = {
                     haptics.performClick()
@@ -707,7 +708,7 @@ fun HearthServerEngineCard(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -720,7 +721,7 @@ fun HearthServerEngineCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "🔍 Network Connection Diagnostics",
+                        text = "Network diagnostics",
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.3.sp
@@ -739,14 +740,14 @@ fun HearthServerEngineCard(
                     onToggleServer(newState)
                     if (newState) {
                         val toastUrl = if (computedActiveUrl.isNotBlank()) computedActiveUrl else "http://$deviceIp:$port"
-                        Toast.makeText(context, "Hearth Server Started on $toastUrl", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "Starting Hearth at $toastUrl", Toast.LENGTH_LONG).show()
                     } else {
-                        Toast.makeText(context, "Hearth Server Stopped", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Stopping Hearth", Toast.LENGTH_SHORT).show()
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isServerRunning) clayRed else sageGreen,
@@ -763,7 +764,7 @@ fun HearthServerEngineCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = if (isServerRunning) "STOP MULTI-NODE SERVER" else "START MULTI-NODE SERVER",
+                        text = if (isServerRunning) "Stop server" else "Start server",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp

@@ -25,16 +25,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 data class SystemTelemetry(
-    val batteryLevel: Int = 100,
+    val batteryLevel: Int = -1,
     val batteryScale: Int = 100,
-    val temperatureCelsius: Float = 25.0f,
+    val temperatureCelsius: Float = -1.0f,
     val isCharging: Boolean = false,
     val pluggedType: Int = 0,
-    val usableStorageBytes: Long = 16_000_000_000L,
-    val totalStorageBytes: Long = 64_000_000_000L,
-    val ramAvailableBytes: Long = 2_000_000_000L,
-    val ramTotalBytes: Long = 4_000_000_000L,
-    val deviceIp: String = "127.0.0.1",
+    val usableStorageBytes: Long = 0L,
+    val totalStorageBytes: Long = 0L,
+    val ramAvailableBytes: Long = 0L,
+    val ramTotalBytes: Long = 0L,
+    val deviceIp: String = "Unavailable",
     val uptimeMs: Long = 0L
 )
 
@@ -99,9 +99,9 @@ class HardwareTelemetryManager @Inject constructor(
                 null
             }
 
-            val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: 100
-            val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: 100
-            val tempRaw = batteryStatus?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 250
+            val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            val tempRaw = batteryStatus?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
             val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
             val plugged = batteryStatus?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
 
@@ -109,22 +109,20 @@ class HardwareTelemetryManager @Inject constructor(
                     status == BatteryManager.BATTERY_STATUS_FULL
 
             BatteryInfo(
-                level = if (level >= 0) level else 100,
+                level = if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else -1,
                 scale = if (scale > 0) scale else 100,
-                temperatureCelsius = tempRaw / 10.0f,
+                temperatureCelsius = if (tempRaw >= 0) tempRaw / 10.0f else -1.0f,
                 isCharging = isCharging,
                 pluggedType = plugged
             )
         } catch (e: Throwable) {
-            BatteryInfo(100, 100, 25.0f, false, 0)
+            BatteryInfo(-1, 100, -1.0f, false, 0)
         }
     }
 
     private data class StorageInfo(val usable: Long, val total: Long)
 
     private fun readStorageInfo(): StorageInfo {
-        val defaultUsable = 16_000_000_000L
-        val defaultTotal = 64_000_000_000L
         return try {
             val dataDir = try {
                 Environment.getDataDirectory()?.path
@@ -139,20 +137,18 @@ class HardwareTelemetryManager @Inject constructor(
             val usable = statFs?.availableBytes ?: 0L
             val total = statFs?.totalBytes ?: 0L
             if (usable <= 0L || total <= 0L) {
-                StorageInfo(defaultUsable, defaultTotal)
+                StorageInfo(0L, 0L)
             } else {
                 StorageInfo(usable, total)
             }
         } catch (e: Throwable) {
-            StorageInfo(defaultUsable, defaultTotal)
+            StorageInfo(0L, 0L)
         }
     }
 
     private data class RamInfo(val available: Long, val total: Long)
 
     private fun readRamInfo(): RamInfo {
-        val defaultAvail = 2_000_000_000L
-        val defaultTotal = 4_000_000_000L
         return try {
             val activityManager = try {
                 context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -163,19 +159,17 @@ class HardwareTelemetryManager @Inject constructor(
             if (activityManager != null) {
                 try {
                     activityManager.getMemoryInfo(memInfo)
-                    val avail = if (memInfo.availMem > 0L) memInfo.availMem else defaultAvail
-                    val total = if (memInfo.totalMem > 0L) memInfo.totalMem else defaultTotal
+                    val avail = if (memInfo.availMem > 0L) memInfo.availMem else 0L
+                    val total = if (memInfo.totalMem > 0L) memInfo.totalMem else 0L
                     RamInfo(avail, total)
                 } catch (e: Throwable) {
-                    val runtime = Runtime.getRuntime()
-                    RamInfo(runtime.freeMemory().coerceAtLeast(defaultAvail), runtime.totalMemory().coerceAtLeast(defaultTotal))
+                    RamInfo(0L, 0L)
                 }
             } else {
-                val runtime = Runtime.getRuntime()
-                RamInfo(runtime.freeMemory().coerceAtLeast(defaultAvail), runtime.totalMemory().coerceAtLeast(defaultTotal))
+                RamInfo(0L, 0L)
             }
         } catch (e: Throwable) {
-            RamInfo(defaultAvail, defaultTotal)
+            RamInfo(0L, 0L)
         }
     }
 

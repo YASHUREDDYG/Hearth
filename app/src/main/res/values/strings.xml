@@ -1,5 +1,4 @@
 <resources>
     <string name="app_name">Hearth</string>
     <string name="app_tagline">Give your old phone a new home.</string>
-    <string name="about_attribution">Hearth began as a fork of Homedroid by sudiptacmd</string>
 </resources>

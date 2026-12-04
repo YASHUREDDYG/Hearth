@@ -34,7 +34,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val batteryThermalManager: BatteryThermalManager,
     private val templateDeploymentRepository: TemplateDeploymentRepository,
     private val snapshotManager: SnapshotManager,
@@ -145,10 +145,12 @@ class HomeViewModel @Inject constructor(
     }
 
     fun createSnapshot() {
-        try {
-            snapshotManager.createSnapshot()
-        } catch (e: Exception) {
-            e.printStackTrace()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                snapshotManager.createSnapshot()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 

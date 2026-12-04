@@ -1,15 +1,10 @@
 package app.hearth.server.http
 
 import android.content.Context
-import app.hearth.ai.OnDeviceAiEngine
-import app.hearth.core.root.RootShellManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.db.HearthDatabaseManager
-import app.hearth.server.manager.ProotAlpineManager
-import app.hearth.server.manager.SshSftpServerManager
-import app.hearth.server.manager.TunnelManager
-import app.hearth.server.manager.WebDeployManager
 import app.hearth.server.shell.RealShellEngine
+import app.hearth.core.privilege.PrivilegeManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -21,6 +16,7 @@ import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.concurrent.ExecutorService
@@ -30,17 +26,51 @@ import javax.inject.Singleton
 
 @Singleton
 class HearthHttpServer @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val telemetryManager: HardwareTelemetryManager,
     private val shellEngine: RealShellEngine,
-    private val alpineManager: ProotAlpineManager,
-    private val sshManager: SshSftpServerManager,
-    private val tunnelManager: TunnelManager,
-    private val webDeployManager: WebDeployManager,
-    private val aiEngine: OnDeviceAiEngine,
-    private val rootShellManager: RootShellManager,
-    val databaseManager: HearthDatabaseManager
+    val databaseManager: HearthDatabaseManager,
+    private val ai: app.hearth.ai.OnDeviceAiEngine = app.hearth.ai.OnDeviceAiEngine(context),
+    siteHost: app.hearth.server.manager.FolderSite? = null,
+    snapshots: app.hearth.server.manager.SnapshotManager? = null,
+    private val privilegeManager: PrivilegeManager = PrivilegeManager(context, app.hearth.core.root.RootShellManager())
 ) {
+    private val site by lazy { siteHost ?: app.hearth.server.manager.FolderSite(context) }
+
+    private val actionSnapshots by lazy { snapshots ?: app.hearth.server.manager.SnapshotManager(context) }
+
+    init {
+        ai.serviceAction = { action ->
+            when (action) {
+                "/status" -> "Hearth server " + (if (isRunning) "running" else "stopped") +
+                    " on port " + port + ". Website: " + site.status.value +
+                    ". Selected AI: " + ai.activeModel.value.name
+                "/services" -> "Available services: dashboard, telemetry, diagnostics, database, snapshots, AI, and website hosting. " +
+                    "Termux services are controlled from Settings."
+                "/privileges" -> privilegeManager.summary()
+                "/telemetry" -> {
+                    val t = telemetryManager.getLatestTelemetry()
+                    "Battery ${t.batteryLevel}%, temperature ${t.temperatureCelsius}°C, " +
+                        "RAM ${t.ramAvailableBytes / (1024 * 1024)} MB available, " +
+                        "storage ${t.usableStorageBytes / (1024 * 1024)} MB available, IP ${t.deviceIp}."
+                }
+                "/diagnostics" -> "Diagnostics available: server=${if (isRunning) "running" else "stopped"}, " +
+                    "root=${if (shellEngine.isRootAccessGranted()) "granted" else "not granted"}, " +
+                    "website=${site.status.value}. Use the Terminal screen for an allow-listed command check."
+                "/database" -> "Database collections: ${databaseManager.getCollections().joinToString(", ").ifBlank { "none" }}."
+                "/website" -> "Website sharing is ${site.status.value}."
+                "/start-server" -> if (start()) "Hearth server started on port $port." else "Hearth server could not start."
+                "/stop-server" -> { stop(); "Hearth server stopped." }
+                "/backup" -> {
+                    val snapshot = actionSnapshots.createSnapshot()
+                    "Created local backup " + snapshot.name + " (" + snapshot.sizeBytes + " bytes)."
+                }
+                "/stop-site" -> { site.unshare(); "Website sharing stopped." }
+                else -> throw IllegalArgumentException("Unknown action")
+            }
+        }
+    }
+
     @Volatile
     private var serverSocket: ServerSocket? = null
 
@@ -66,6 +96,14 @@ class HearthHttpServer @Inject constructor(
     var port: Int = 8080
         private set
 
+    private data class LoginAttemptWindow(
+        val startedAtMillis: Long,
+        val failedAttempts: Int
+    )
+
+    private val loginAttemptLock = Any()
+    private val loginAttemptsByAddress = mutableMapOf<String, LoginAttemptWindow>()
+
     private fun generateSecureToken(): String {
         val random = SecureRandom()
         val bytes = ByteArray(32) // 256 bits
@@ -85,16 +123,7 @@ class HearthHttpServer @Inject constructor(
         sessionToken = generateSecureToken()
         sessionPin = generatePin()
 
-        val isRooted = rootShellManager.isDeviceRooted()
-        if (isRooted) {
-            runBlocking(Dispatchers.IO) {
-                try {
-                    rootShellManager.execRoot("iptables -t nat -I PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8080")
-                } catch (_: Exception) {}
-            }
-        }
-
-        val portsToTry = if (isRooted) listOf(80, 8080, 8081, 8888, 9090) else listOf(8080, 8081, 8888, 9090)
+        val portsToTry = listOf(8080, 8081, 8888, 9090)
         val bound = bindServerSocket(portsToTry)
         if (bound == null) {
             isRunning = false
@@ -146,13 +175,6 @@ class HearthHttpServer @Inject constructor(
 
     fun stop() {
         try {
-            if (rootShellManager.isDeviceRooted()) {
-                runBlocking(Dispatchers.IO) {
-                    try {
-                        rootShellManager.execRoot("iptables -t nat -D PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8080")
-                    } catch (_: Exception) {}
-                }
-            }
             isRunning = false
 
             try {
@@ -177,7 +199,8 @@ class HearthHttpServer @Inject constructor(
             val input = socket.getInputStream()
             val output = socket.getOutputStream()
 
-            val request = parseHttpRequest(input)
+            val remoteAddress = socket.inetAddress?.hostAddress ?: "unknown"
+            val request = parseHttpRequest(input, remoteAddress)
             if (request != null) {
                 val response = routeRequest(request)
                 sendHttpResponse(output, response)
@@ -195,7 +218,8 @@ class HearthHttpServer @Inject constructor(
         val path: String,
         val query: String?,
         val headers: Map<String, String>,
-        val body: String
+        val body: String,
+        val remoteAddress: String
     )
 
     private data class HttpResponse(
@@ -205,7 +229,10 @@ class HearthHttpServer @Inject constructor(
         val bodyBytes: ByteArray
     )
 
-    private fun parseHttpRequest(input: InputStream): HttpRequest? {
+    private fun HttpRequest.hasJsonContentType(): Boolean =
+        headers["content-type"]?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true
+
+    private fun parseHttpRequest(input: InputStream, remoteAddress: String): HttpRequest? {
         val headerBaos = ByteArrayOutputStream()
         var b: Int
         while (true) {
@@ -247,6 +274,7 @@ class HearthHttpServer @Inject constructor(
         }
 
         val contentLength = headers["content-length"]?.toIntOrNull() ?: 0
+        if (contentLength !in 0..1_048_576) return null
         val bodyBytes = if (contentLength > 0) {
             val buf = ByteArray(contentLength)
             var totalRead = 0
@@ -269,7 +297,8 @@ class HearthHttpServer @Inject constructor(
             path = path,
             query = query,
             headers = headers,
-            body = String(bodyBytes, Charsets.UTF_8)
+            body = String(bodyBytes, Charsets.UTF_8),
+            remoteAddress = remoteAddress
         )
     }
 
@@ -284,7 +313,7 @@ class HearthHttpServer @Inject constructor(
         }
 
         val path = request.path
-        if (path.startsWith("/api/")) {
+        if (path.startsWith("/api/") || path.startsWith("/v1/")) {
             return handleApiRequest(request)
         }
 
@@ -300,10 +329,10 @@ class HearthHttpServer @Inject constructor(
 
         val authHeader = request.headers["x-hearth-auth"] ?: request.headers["authorization"]
         val authHeaderClean = authHeader?.removePrefix("Bearer ")?.trim()
-        val authParam = getQueryParam(request.query, "token") ?: getQueryParam(request.query, "pin")
-        val isValidToken = (authHeaderClean == sessionToken || authHeaderClean == sessionPin ||
-                authHeader == sessionToken || authHeader == sessionPin ||
-                authParam == sessionToken || authParam == sessionPin)
+        // The PIN is only accepted by /api/login. Keep it out of URLs and API headers.
+        val isValidToken = authHeaderClean?.let {
+            MessageDigest.isEqual(it.toByteArray(Charsets.UTF_8), sessionToken.toByteArray(Charsets.UTF_8))
+        } ?: false
 
         if (!isValidToken) {
             val json = """{"error": "Unauthorized", "message": "Missing or invalid X-Hearth-Auth session token"}"""
@@ -314,34 +343,52 @@ class HearthHttpServer @Inject constructor(
             path == "/api/status" || path == "/api/status/" -> handleStatus(request)
             path == "/api/terminal/exec" || path == "/api/terminal/exec/" -> handleTerminalExec(request)
             path == "/api/spaces" || path == "/api/spaces/" -> handleSpaces(request)
+            path == "/api/ai/models" -> handleModels(request)
+            path == "/api/ai/network" -> handleAiNetwork(request)
             path == "/api/ai/chat" || path == "/api/ai/chat/" -> handleAiChat(request)
+            path == "/api/website" -> handleWebsite(request)
+            path == "/v1/chat/completions" -> handleCompletion(request)
+            path == "/v1/models" && request.method == "GET" -> jsonResponse(200, "OK", JSONObject()
+                .put("object", "list").put("data", JSONArray().apply {
+                    if (ai.activeModel.value.isDownloaded) put(JSONObject().put("id", ai.activeModel.value.id).put("object", "model").put("owned_by", "local"))
+                }).toString())
             path.startsWith("/api/db") -> handleDb(request)
             else -> jsonResponse(404, "Not Found", """{"error":"Endpoint not found"}""")
         }
     }
 
     private fun handleLogin(request: HttpRequest): HttpResponse {
-        if (request.method != "POST" && request.method != "GET") {
+        if (request.method != "POST") {
             return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
         }
+        if (!request.hasJsonContentType()) {
+            return jsonResponse(415, "Unsupported Media Type", """{"error":"Content-Type must be application/json"}""")
+        }
 
-        val pinInput = parseJsonStringField(request.body, "pin")
-            ?: getQueryParam(request.query, "pin")
-            ?: request.body.trim()
+        if (isLoginRateLimited(request.remoteAddress)) {
+            return jsonResponse(429, "Too Many Requests", """{"error":"Too many login attempts. Wait one minute and try again."}""")
+        }
 
-        val isValid = (pinInput == sessionPin || pinInput == sessionToken)
+        val pinInput = try {
+            JSONObject(request.body).optString("pin")
+        } catch (_: Exception) {
+            ""
+        }
+
+        val isValid = pinInput.matches(Regex("\\d{6}")) && pinInput == sessionPin
 
         return if (isValid) {
+            synchronized(loginAttemptLock) { loginAttemptsByAddress.remove(request.remoteAddress) }
             val json = """
                 {
                     "success": true,
                     "token": "$sessionToken",
-                    "pin": "$sessionPin",
                     "message": "Authenticated successfully"
                 }
             """.trimIndent()
             jsonResponse(200, "OK", json)
         } else {
+            recordFailedLogin(request.remoteAddress)
             val json = """
                 {
                     "success": false,
@@ -352,23 +399,44 @@ class HearthHttpServer @Inject constructor(
         }
     }
 
+    private fun isLoginRateLimited(remoteAddress: String): Boolean = synchronized(loginAttemptLock) {
+        val now = System.currentTimeMillis()
+        val attempt = loginAttemptsByAddress[remoteAddress] ?: return@synchronized false
+        if (now - attempt.startedAtMillis >= LOGIN_WINDOW_MILLIS) {
+            loginAttemptsByAddress.remove(remoteAddress)
+            false
+        } else {
+            attempt.failedAttempts >= MAX_LOGIN_FAILURES
+        }
+    }
+
+    private fun recordFailedLogin(remoteAddress: String) = synchronized(loginAttemptLock) {
+        val now = System.currentTimeMillis()
+        val current = loginAttemptsByAddress[remoteAddress]
+        if (current == null || now - current.startedAtMillis >= LOGIN_WINDOW_MILLIS) {
+            loginAttemptsByAddress[remoteAddress] = LoginAttemptWindow(now, 1)
+        } else {
+            loginAttemptsByAddress[remoteAddress] = current.copy(failedAttempts = current.failedAttempts + 1)
+        }
+        if (loginAttemptsByAddress.size > MAX_TRACKED_LOGIN_ADDRESSES) {
+            loginAttemptsByAddress.entries.removeAll { now - it.value.startedAtMillis >= LOGIN_WINDOW_MILLIS }
+        }
+    }
+
     private fun handleStatus(request: HttpRequest): HttpResponse {
         val telemetry = telemetryManager.getLatestTelemetry()
-        val json = """
-            {
-                "batteryLevel": ${telemetry.batteryLevel},
-                "temperatureCelsius": ${telemetry.temperatureCelsius},
-                "usableStorageBytes": ${telemetry.usableStorageBytes},
-                "totalStorageBytes": ${telemetry.totalStorageBytes},
-                "ramAvailableBytes": ${telemetry.ramAvailableBytes},
-                "ramTotalBytes": ${telemetry.ramTotalBytes},
-                "uptimeMs": ${telemetry.uptimeMs},
-                "deviceIp": "${telemetry.deviceIp}",
-                "isCharging": ${telemetry.isCharging},
-                "serverStatus": "${if (isRunning) "RUNNING" else "STOPPED"}",
-                "sessionPin": "$sessionPin"
-            }
-        """.trimIndent()
+        val json = JSONObject().apply {
+            put("batteryLevel", telemetry.batteryLevel)
+            put("temperatureCelsius", telemetry.temperatureCelsius)
+            put("usableStorageBytes", telemetry.usableStorageBytes)
+            put("totalStorageBytes", telemetry.totalStorageBytes)
+            put("ramAvailableBytes", telemetry.ramAvailableBytes)
+            put("ramTotalBytes", telemetry.ramTotalBytes)
+            put("uptimeMs", telemetry.uptimeMs)
+            put("deviceIp", telemetry.deviceIp)
+            put("isCharging", telemetry.isCharging)
+            put("serverStatus", if (isRunning) "RUNNING" else "STOPPED")
+        }.toString()
         return jsonResponse(200, "OK", json)
     }
 
@@ -376,8 +444,15 @@ class HearthHttpServer @Inject constructor(
         if (request.method != "POST") {
             return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
         }
+        if (!request.hasJsonContentType()) {
+            return jsonResponse(415, "Unsupported Media Type", """{"error":"Content-Type must be application/json"}""")
+        }
 
-        val command = parseJsonStringField(request.body, "command") ?: request.body.trim()
+        val command = try {
+            JSONObject(request.body).optString("command").trim()
+        } catch (_: Exception) {
+            ""
+        }
 
         if (command.isEmpty()) {
             return jsonResponse(400, "Bad Request", """{"error":"Command cannot be empty"}""")
@@ -387,95 +462,143 @@ class HearthHttpServer @Inject constructor(
             shellEngine.executeCommand(command)
         }
 
-        val json = """
-            {
-                "command": "${escapeJson(result.command)}",
-                "exitCode": ${result.exitCode},
-                "stdout": "${escapeJson(result.stdout)}",
-                "stderr": "${escapeJson(result.stderr)}",
-                "output": "${escapeJson(result.output)}"
-            }
-        """.trimIndent()
+        val json = JSONObject().apply {
+            put("command", result.command)
+            put("exitCode", result.exitCode)
+            put("stdout", result.stdout)
+            put("stderr", result.stderr)
+            put("output", result.output)
+        }.toString()
         return jsonResponse(200, "OK", json)
     }
 
     private fun handleSpaces(request: HttpRequest): HttpResponse {
-        val alpineStatus = alpineManager.alpineStatus.value
-        val sshStatus = sshManager.sshStatus.value
-        val tunnelStatus = tunnelManager.tunnelStatus.value
-        val webHostingStatus = webDeployManager.hostingStatus.value
-
-        val json = """
-            {
-                "services": [
-                    {
-                        "id": "alpine",
-                        "name": "Alpine Linux Proot",
-                        "isRunning": ${alpineStatus.isRunning},
-                        "version": "${alpineStatus.version}",
-                        "installedPackages": ${alpineStatus.installedPackageCount}
-                    },
-                    {
-                        "id": "ssh",
-                        "name": "SSH / SFTP Server",
-                        "isRunning": ${sshStatus.isRunning},
-                        "port": ${sshStatus.port},
-                        "activeSessions": ${sshStatus.activeSessionCount}
-                    },
-                    {
-                        "id": "tunnel",
-                        "name": "Cloudflare Tunnel",
-                        "isRunning": ${tunnelStatus.cloudflareActive},
-                        "url": "${tunnelStatus.cloudflareUrl}"
-                    },
-                    {
-                        "id": "web",
-                        "name": "Web Deploy Server",
-                        "isRunning": ${webHostingStatus.isRunning},
-                        "port": ${webHostingStatus.port},
-                        "totalRequests": ${webHostingStatus.totalRequestsServed}
-                    }
-                ]
-            }
-        """.trimIndent()
+        // Only expose the HTTP service that actually owns this API. Other service
+        // managers are not backed by runtimes in this build.
+        val json = JSONObject().put("services", JSONArray().put(JSONObject().apply {
+            put("id", "hearth-dashboard")
+            put("name", "Hearth Dashboard & API")
+            put("isRunning", isRunning)
+            put("port", port)
+            put("version", "Local")
+        })).toString()
         return jsonResponse(200, "OK", json)
     }
 
+    private fun handleModels(request: HttpRequest): HttpResponse {
+        try {
+            if (request.method == "POST") {
+                if (!request.hasJsonContentType()) return jsonResponse(415, "Unsupported Media Type", "{}")
+                val body = JSONObject(request.body)
+                val id = body.getString("id")
+                require(ai.specs.any { it.id == id }) { "Unknown model" }
+                when (body.getString("action")) {
+                    "download" -> ai.requestDownload(id)
+                    "select" -> ai.selectModel(id)
+                    else -> throw IllegalArgumentException("Unknown action")
+                }
+            } else if (request.method != "GET") return jsonResponse(405, "Method Not Allowed", "{}")
+            val models = JSONArray()
+            ai.specs.forEach { spec ->
+                models.put(JSONObject().put("id", spec.id).put("name", spec.name).put("bytes", spec.bytes)
+                    .put("installed", ai.availableModels.value.first { it.id == spec.id }.isDownloaded))
+            }
+            return jsonResponse(200, "OK", JSONObject().put("models", models)
+                .put("selected", ai.activeModel.value.id).put("downloading", ai.downloadingId.value ?: JSONObject.NULL)
+                .put("progress", ai.downloadProgress.value ?: JSONObject.NULL)
+                .put("error", ai.downloadError.value ?: JSONObject.NULL)
+                .put("folder", ai.modelDirectory.absolutePath).toString())
+        } catch (e: Exception) {
+            return jsonResponse(400, "Bad Request", JSONObject().put("error", e.message).toString())
+        }
+    }
+
     private fun handleAiChat(request: HttpRequest): HttpResponse {
-        if (request.method != "POST") {
-            return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
+        if (request.method != "POST") return jsonResponse(405, "Method Not Allowed", "{}")
+        if (!request.hasJsonContentType()) return jsonResponse(415, "Unsupported Media Type", "{}")
+        val prompt = runCatching { JSONObject(request.body).getString("prompt") }.getOrNull()
+        if (prompt.isNullOrBlank() || prompt.length > 2000) return jsonResponse(400, "Bad Request", "{}")
+        return try {
+            val answer = ai.generate(prompt)
+            jsonResponse(200, "OK", JSONObject().put("answer", answer).toString())
+        } catch (e: Exception) {
+            jsonResponse(503, "Unavailable", JSONObject().put("error", e.message).toString())
         }
+    }
 
-        val prompt = parseJsonStringField(request.body, "prompt")
-            ?: parseJsonStringField(request.body, "message")
-            ?: request.body.trim()
-
-        if (prompt.isEmpty()) {
-            return jsonResponse(400, "Bad Request", """{"error":"Prompt cannot be empty"}""")
+    private fun handleAiNetwork(request: HttpRequest): HttpResponse {
+        return try {
+            if (request.method == "GET") return jsonResponse(200, "OK", ai.networkConfig().toString())
+            if (request.method != "POST" || !request.hasJsonContentType()) return jsonResponse(415, "Unsupported Media Type", "{}")
+            val body = JSONObject(request.body)
+            ai.configureNetwork(
+                enabled = body.optBoolean("enabled", false),
+                endpoint = body.getString("endpoint"),
+                apiKey = body.optString("apiKey"),
+                model = body.getString("model")
+            )
+            jsonResponse(200, "OK", ai.networkConfig().toString())
+        } catch (e: Exception) {
+            jsonResponse(400, "Bad Request", JSONObject().put("error", e.message ?: "Invalid network AI configuration").toString())
         }
+    }
 
-        val responseText = runBlocking(Dispatchers.IO) {
-            val responseFlow = aiEngine.sendChatMessage(prompt)
-            var lastChunk = ""
-            responseFlow.collect { chunk ->
-                lastChunk = chunk
+    private fun handleWebsite(request: HttpRequest): HttpResponse {
+        return try {
+            when (request.method) {
+                "GET" -> Unit
+                "PUT" -> {
+                    if (!request.hasJsonContentType()) return jsonResponse(415, "Unsupported Media Type", "{}")
+                    site.publish(JSONObject(request.body).getString("html"))
+                }
+                "DELETE" -> site.unshare()
+                else -> return jsonResponse(405, "Method Not Allowed", "{}")
             }
-            lastChunk
+            jsonResponse(200, "OK", JSONObject().put("status", site.status.value).put("running", site.running).toString())
+        } catch (e: Exception) {
+            jsonResponse(400, "Publish failed", JSONObject().put("error", e.localizedMessage).toString())
         }
+    }
 
-        val json = """
-            {
-                "prompt": "${escapeJson(prompt)}",
-                "response": "${escapeJson(responseText)}"
+    private fun handleCompletion(request: HttpRequest): HttpResponse {
+        if (request.method != "POST") return jsonResponse(405, "Method Not Allowed", "{}")
+        if (!request.hasJsonContentType()) return jsonResponse(415, "Unsupported Media Type", "{}")
+        return try {
+            val body = JSONObject(request.body)
+            require(!body.optBoolean("stream")) { "Only non-streaming responses are supported" }
+            require(body.getString("model") == ai.activeModel.value.id) { "Unknown model" }
+            val messages = body.getJSONArray("messages")
+            require(messages.length() in 1..16)
+            val turns = (0 until messages.length()).map {
+                val msg = messages.getJSONObject(it)
+                val role = when (msg.getString("role")) {
+                    "user" -> app.hearth.core.model.AiRole.USER
+                    "assistant" -> app.hearth.core.model.AiRole.ASSISTANT
+                    else -> throw IllegalArgumentException("Use user and assistant messages")
+                }
+                app.hearth.core.model.AiChatMessage(role = role, text = msg.getString("content"))
             }
-        """.trimIndent()
-        return jsonResponse(200, "OK", json)
+            require(turns.last().role == app.hearth.core.model.AiRole.USER && turns.sumOf { it.text.length } <= 3000)
+            val answer = ai.generate(turns.last().text, turns.dropLast(1))
+            val choice = JSONObject().put("index", 0).put("finish_reason", "stop")
+                .put("message", JSONObject().put("role", "assistant").put("content", answer))
+            jsonResponse(200, "OK", JSONObject().put("id", "chatcmpl-" + java.util.UUID.randomUUID())
+                .put("object", "chat.completion").put("created", System.currentTimeMillis() / 1000)
+                .put("model", ai.activeModel.value.id).put("choices", JSONArray().put(choice)).toString())
+        } catch (e: Exception) {
+            val code = if (e is IllegalStateException) 503 else 400
+            jsonResponse(code, "Request failed", JSONObject().put("error", JSONObject().put("message", e.message)).toString())
+        }
     }
 
     private fun handleDb(request: HttpRequest): HttpResponse {
         val rawPath = request.path.removePrefix("/api/db").removePrefix("/")
         val segments = if (rawPath.isEmpty()) emptyList() else rawPath.split("/")
         val method = request.method
+
+        if (segments.any { !it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }) {
+            return jsonResponse(400, "Bad Request", """{"error":"Invalid collection or document id"}""")
+        }
 
         return when {
             segments.isEmpty() -> {
@@ -501,16 +624,26 @@ class HearthHttpServer @Inject constructor(
                         jsonResponse(200, "OK", jsonArray.toString())
                     }
                     "POST" -> {
-                        if (request.body.isBlank()) {
+                        if (!request.hasJsonContentType()) {
+                            jsonResponse(415, "Unsupported Media Type", """{"error":"Content-Type must be application/json"}""")
+                        } else if (request.body.isBlank()) {
                             jsonResponse(400, "Bad Request", """{"error":"Request body cannot be empty"}""")
                         } else {
-                            val docId = databaseManager.insertDocument(collection, request.body)
-                            val res = JSONObject().apply {
-                                put("success", true)
-                                put("id", docId)
-                                put("message", "Document inserted")
+                            try {
+                                val docId = databaseManager.insertDocument(collection, request.body)
+                                val res = JSONObject().apply {
+                                    put("success", true)
+                                    put("id", docId)
+                                    put("message", "Document inserted")
+                                }
+                                jsonResponse(201, "Created", res.toString())
+                            } catch (error: IllegalArgumentException) {
+                                val conflict = error.message?.contains("already exists") == true
+                                val code = if (conflict) 409 else 400
+                                jsonResponse(code, if (conflict) "Conflict" else "Bad Request", JSONObject().put("error", error.message ?: "Invalid document").toString())
+                            } catch (_: Exception) {
+                                jsonResponse(400, "Bad Request", """{"error":"Request body must be a valid JSON object"}""")
                             }
-                            jsonResponse(201, "Created", res.toString())
                         }
                     }
                     else -> jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
@@ -529,14 +662,20 @@ class HearthHttpServer @Inject constructor(
                         }
                     }
                     "PUT" -> {
-                        if (request.body.isBlank()) {
+                        if (!request.hasJsonContentType()) {
+                            jsonResponse(415, "Unsupported Media Type", """{"error":"Content-Type must be application/json"}""")
+                        } else if (request.body.isBlank()) {
                             jsonResponse(400, "Bad Request", """{"error":"Request body cannot be empty"}""")
                         } else {
-                            val updated = databaseManager.updateDocument(collection, id, request.body)
-                            if (updated) {
-                                jsonResponse(200, "OK", """{"success":true,"message":"Document updated"}""")
-                            } else {
-                                jsonResponse(404, "Not Found", """{"error":"Document not found or update failed"}""")
+                            try {
+                                val updated = databaseManager.updateDocument(collection, id, request.body)
+                                if (updated) {
+                                    jsonResponse(200, "OK", """{"success":true,"message":"Document updated"}""")
+                                } else {
+                                    jsonResponse(404, "Not Found", """{"error":"Document not found"}""")
+                                }
+                            } catch (_: Exception) {
+                                jsonResponse(400, "Bad Request", """{"error":"Request body must be a valid JSON object"}""")
                             }
                         }
                     }
@@ -561,6 +700,10 @@ class HearthHttpServer @Inject constructor(
         }
 
         val requestedPath = request.path.removePrefix("/")
+        if (requestedPath.contains('\\') || requestedPath.split('/').any { it == "." || it == ".." } ||
+            requestedPath.any { it.isISOControl() }) {
+            return jsonResponse(404, "Not Found", """{"error":"Asset not found"}""")
+        }
 
         val candidates = when {
             requestedPath.isEmpty() || requestedPath == "index.html" -> {
@@ -630,11 +773,10 @@ class HearthHttpServer @Inject constructor(
     private fun sendHttpResponse(output: OutputStream, response: HttpResponse) {
         val sb = StringBuilder()
         sb.append("HTTP/1.1 ").append(response.statusCode).append(" ").append(response.statusText).append("\r\n")
-        sb.append("Access-Control-Allow-Origin: *\r\n")
-        sb.append("Access-Control-Allow-Headers: *\r\n")
-        sb.append("Access-Control-Allow-Methods: *\r\n")
-        sb.append("Access-Control-Allow-Private-Network: true\r\n")
-        sb.append("Access-Control-Max-Age: 86400\r\n")
+        sb.append("X-Content-Type-Options: nosniff\r\n")
+        sb.append("X-Frame-Options: DENY\r\n")
+        sb.append("Referrer-Policy: no-referrer\r\n")
+        sb.append("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'\r\n")
         sb.append("Connection: close\r\n")
         if (response.contentType.isNotEmpty()) {
             sb.append("Content-Type: ").append(response.contentType).append("\r\n")
@@ -670,5 +812,11 @@ class HearthHttpServer @Inject constructor(
             .replace("\n", "\\n")
             .replace("\r", "\\r")
             .replace("\t", "\\t")
+    }
+
+    private companion object {
+        const val LOGIN_WINDOW_MILLIS = 60_000L
+        const val MAX_LOGIN_FAILURES = 5
+        const val MAX_TRACKED_LOGIN_ADDRESSES = 256
     }
 }

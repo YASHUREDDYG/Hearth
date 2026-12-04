@@ -4,13 +4,13 @@ import java.util.UUID
 
 // --- Alpine Linux Proot Models ---
 data class AlpineStatus(
-    val isInitialized: Boolean = true,
-    val isRunning: Boolean = true,
-    val rootfsSizeBytes: Long = 850 * 1024 * 1024L,
-    val installedPackageCount: Int = 42,
-    val version: String = "3.20.0 (aarch64)",
-    val uptimeSeconds: Long = 14400L,
-    val memoryUsageMb: Int = 128
+    val isInitialized: Boolean = false,
+    val isRunning: Boolean = false,
+    val rootfsSizeBytes: Long = 0,
+    val installedPackageCount: Int = 0,
+    val version: String = "Not installed",
+    val uptimeSeconds: Long = 0L,
+    val memoryUsageMb: Int = 0
 )
 
 data class AlpinePackage(
@@ -22,25 +22,25 @@ data class AlpinePackage(
 
 // --- SSH / SFTP Server Models ---
 data class SshServerStatus(
-    val isRunning: Boolean = true,
+    val isRunning: Boolean = false,
     val port: Int = 2222,
     val sftpEnabled: Boolean = true,
-    val activeSessionCount: Int = 2,
-    val hostKeyFingerprint: String = "SHA256:4a8k9xL2mN...hearth-host-key"
+    val activeSessionCount: Int = 0,
+    val hostKeyFingerprint: String = ""
 )
 
 data class SshSession(
     val id: String = UUID.randomUUID().toString().take(8),
-    val user: String = "root",
-    val clientIp: String = "192.168.1.105",
-    val connectedAtMillis: Long = System.currentTimeMillis() - 3600000L,
+    val user: String = "",
+    val clientIp: String = "",
+    val connectedAtMillis: Long = 0L,
     val protocol: String = "SSH-2.0"
 )
 
 data class SshKeyPair(
     val keyType: String = "Ed25519",
-    val publicKey: String = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... hearth@phone",
-    val privateKeyFingerprint: String = "SHA256:Key9928174"
+    val publicKey: String = "",
+    val privateKeyFingerprint: String = ""
 )
 
 // --- Multi-Node Network Models ---
@@ -72,8 +72,8 @@ data class TunnelStatus(
     val cloudflareUrl: String = publicUrl,
     val globalTunnelActive: Boolean = isActive,
     val globalTunnelUrl: String = publicUrl,
-    val tailscaleConnected: Boolean = true,
-    val tailscaleIp: String = "100.115.42.89",
+    val tailscaleConnected: Boolean = false,
+    val tailscaleIp: String = "",
     val deviceName: String = "hearth-node-01"
 )
 
@@ -86,27 +86,27 @@ data class RoutingRule(
 
 // --- Web Deploy Engine Models ---
 data class WebHostingStatus(
-    val isRunning: Boolean = true,
+    val isRunning: Boolean = false,
     val port: Int = 8080,
-    val deployedAppsCount: Int = 3,
-    val totalRequestsServed: Long = 1420L
+    val deployedAppsCount: Int = 0,
+    val totalRequestsServed: Long = 0L
 )
 
 data class WebDeployConfig(
-    val repoUrl: String = "https://github.com/hearth/sample-web-app",
+    val repoUrl: String = "",
     val branch: String = "main",
     val buildCommand: String = "npm run build",
-    val webhookSecret: String = "whsec_hearth_987654321",
-    val lastDeployTimestamp: Long = System.currentTimeMillis() - 7200000L,
-    val isAutoDeployEnabled: Boolean = true
+    val webhookSecret: String = "",
+    val lastDeployTimestamp: Long = 0L,
+    val isAutoDeployEnabled: Boolean = false
 )
 
 data class DeployLog(
     val id: String = UUID.randomUUID().toString().take(8),
     val timestampMillis: Long = System.currentTimeMillis(),
-    val commitHash: String = "a1b2c3d",
-    val message: String = "Deploy successful",
-    val isSuccess: Boolean = true
+    val commitHash: String = "",
+    val message: String = "",
+    val isSuccess: Boolean = false
 )
 
 // --- Terminal Models ---

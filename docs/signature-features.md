@@ -1,81 +1,19 @@
-# Hearth Signature Features Architecture & Design
+# Hearth Feature Notes
 
-This document details the architectural design and domain model for Hearth's five core signature features.
+This document describes behavior implemented in the current Hearth build. A screen or data model alone does not mean a service is available.
 
----
+## Device status and protection
 
-## 1. Smart Battery & Thermal Sentry
+The app reads battery level, battery temperature, charging state, storage, memory, network address, and uptime from Android APIs. Missing readings remain unavailable. The thermal sentry evaluates readings and records local alerts. Rooted devices can attempt supported battery charging controls after the user enables protection; device-specific sysfs paths may reject the command. Hearth does not throttle CPU frequency.
 
-### Overview
-Dedicated to repurposing old Android phones as 24/7 always-plugged-in home servers while extending battery lifespan and preventing thermal swelling or runaway heating.
+## Local dashboard and diagnostic shell
 
-### Design & Mechanics
-- **Target Charge Threshold**: Default 80% charge ceiling (customizable 50% - 95%).
-- **Thermal Threshold**: Default 45.0°C overheat trigger (customizable 38°C - 55°C).
-- **Protection Levels**:
-  - `NORMAL`: Battery temperature and charge are within safe operational parameters.
-  - `WARNING`: Temperature approaching safety limit or battery level reached charge ceiling.
-  - `CRITICAL`: Temperature exceeded max safe limit or thermal runaway detected. Triggers thermal throttling (reducing server task priority / CPU frequencies) and stops charging signals.
+The foreground Android service hosts the embedded dashboard and HTTP API on the local network. A six-digit PIN exchanges for a session token that is rotated when the server starts. Authenticated routes require the token in `X-Hearth-Auth`; the PIN is not returned by status endpoints or accepted in a URL. Login attempts are rate-limited. The diagnostic terminal allows a limited set of read-only commands and rejects shell operators, including in root mode.
 
-### Class Structure
-- `BatteryThermalState`: Current battery level, temperature (°C), charging state, thermal throttling flag, safety level.
-- `SentryConfig`: Target charge limit, max temperature threshold, auto-protection toggle, thermal throttling toggle.
-- `BatteryThermalManager`: Service logic evaluating battery telemetries, enforcing protection rules, and signaling alerts.
+## Local database and snapshots
 
----
+The authenticated database API stores JSON documents in the app's private files directory and supports collection listing plus document create, read, update, and delete. Local snapshots archive that database directory, enforce a retention limit, and restore through a temporary directory before replacing the current data. Cloud backup and scheduled backups are not configured.
 
-## 2. One-Tap App Templates (Spaces)
+## Availability boundaries
 
-### Overview
-Provides 1-click deployment templates allowing users to deploy containerized or modular server workloads (Home Automation, File Storage, Media Streaming, Security Camera Vault).
-
-### Preset Spaces
-1. **Home Assistant / Automation**: Port 8123 (512MB RAM) - Central hub for home IoT controls.
-2. **Pi-hole Alt / Network Security**: Port 8080 (256MB RAM) - Network-wide ad & telemetry blocker.
-3. **Vault NAS / File Storage**: Port 9000 (512MB RAM) - Encrypted local object & document storage.
-4. **Media Server / Stream**: Port 8096 (1024MB RAM) - Lightweight media transcode & stream service.
-5. **Security Guard / Cam Vault**: Port 8443 (512MB RAM) - Local RTSP motion recorder and sentry.
-
-### Deployment Lifecycle
-`AVAILABLE` ➔ `DEPLOYING` ➔ `INSTALLED` (or `FAILED` on exception).
-
----
-
-## 3. Scheduled Snapshot Vault
-
-### Overview
-Automates local and remote backup/restore snapshots for system state, database, container configurations, and user data.
-
-### Design & Features
-- **Backup Targets**: Local Storage (`LOCAL`) or Cloud Storage (`REMOTE_CLOUD`).
-- **Frequencies**: Hourly, Daily, Weekly.
-- **Snapshot Retention**: Automatically prunes snapshots older than configured count (default 7).
-- **Class Model**:
-  - `Snapshot`: Unique ID, display name, timestamp, size in bytes, target location, status, list of backed-up services.
-  - `SnapshotConfig`: Auto-backup toggle, frequency schedule, target location, retention count.
-  - `SnapshotManager`: Handles creation, listing, restoration, and deletion of snapshots.
-
----
-
-## 4. Family-Friendly Home View
-
-### Overview
-Provides a dual-mode user experience:
-1. **ADMIN Mode**: Complete server telemetry, hardware controls, template deployment, snapshot management, and system settings.
-2. **FAMILY Mode**: Simplified, non-technical interface highlighting high-level home status, quick app shortcuts (Media, Storage, Smart Home), and zero administrative clutter.
-
-### State & Controls
-- `UserRole`: `ADMIN` vs `FAMILY`.
-- Easy one-tap toggle on the Home screen to seamlessly switch views.
-
----
-
-## 5. Server Health Alerts (Telegram/WhatsApp)
-
-### Overview
-Out-of-band notification system dispatching alerts for critical events (battery overheat, charge limit reached, server offline events, storage depletion).
-
-### Design & Dispatcher
-- **Alert Channels**: `BATTERY_HIGH_TEMP`, `BATTERY_FULL`, `SERVER_OFFLINE`, `STORAGE_LOW`.
-- **Config**: Webhook URL, Telegram Bot Token, Telegram Chat ID, channel subscription flags.
-- **HealthAlertNotifier**: Monitors system state breaches and dispatches formatted alerts via simulated Webhook / Telegram API endpoints with full history logging.
+This build does not bundle service runtimes or provider clients for app templates, Linux/Alpine, SSH/SFTP, public tunnels, cluster pairing, model inference, or webhook deployment. Those views report unavailable or empty state. Health alerts are recorded locally and are not delivered to Telegram or webhooks. GitHub Pages publishes the static Hearth project site; it is not an Android-hosted service deployment feature.

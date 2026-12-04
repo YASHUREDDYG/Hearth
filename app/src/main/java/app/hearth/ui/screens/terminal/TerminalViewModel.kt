@@ -7,6 +7,7 @@ import app.hearth.core.root.RootShellManager
 import app.hearth.server.manager.TerminalManager
 import app.hearth.server.shell.RealShellEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -23,11 +24,10 @@ class TerminalViewModel @Inject constructor(
     val isRooted: StateFlow<Boolean> = rootShellManager.isRooted
 
     fun toggleUseRoot(enabled: Boolean) {
-        try {
-            realShellEngine.setUseRoot(enabled)
-            terminalManager.setUseRoot(enabled)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        viewModelScope.launch {
+            val granted = enabled && rootShellManager.requestRootPermission()
+            terminalManager.setUseRoot(granted)
+            if (enabled && !granted) terminalManager.report(rootShellManager.rootMessage.value)
         }
     }
 
@@ -44,14 +44,9 @@ class TerminalViewModel @Inject constructor(
             return
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
-                if (realShellEngine.validateCommand(trimmed)) {
-                    realShellEngine.executeCommand(trimmed)
-                    terminalManager.executeCommand(trimmed)
-                } else {
-                    terminalManager.executeCommand(trimmed)
-                }
+                terminalManager.executeCommand(trimmed)
             } catch (e: Exception) {
                 e.printStackTrace()
             }

@@ -21,7 +21,7 @@ Hearth includes a pre-configured workflow at `.github/workflows/deploy-pages.yml
 4. Under **Build and deployment**:
    - Set **Source** to **GitHub Actions**.
 5. Save your settings.
-6. Push a commit to the `main` branch or trigger the workflow manually under the **Actions** tab by selecting **Deploy Hearth Website to GitHub Pages** → **Run workflow**.
+6. Push a commit to the `main` branch or trigger **Deploy GitHub Pages** manually from the **Actions** tab.
 
 ---
 
@@ -61,7 +61,7 @@ To preview the website locally before pushing:
    python -m http.server 8000 --directory docs
    ```
 3. Open `http://localhost:8000` to verify:
-   - Hero section liquid wave animations (`site-app.js`).
+   - Static device preview (`index.html`).
    - Responsive layout down to mobile viewports (`site-styles.css`).
    - FAQ accordion interactive toggling.
    - 404 page rendering (`404.html`).
@@ -70,6 +70,6 @@ To preview the website locally before pushing:
 
 ## Troubleshooting
 
-- **4404 / Page Not Found on GitHub Pages**: Ensure the repository settings specify either **GitHub Actions** or **`/docs` folder on `main` branch**.
+- **404 / Page Not Found on GitHub Pages**: Ensure the repository settings specify either **GitHub Actions** or **`/docs` folder on `main` branch**.
 - **Styles or Scripts Not Loading**: Verify relative paths (`site-styles.css` and `site-app.js`) without leading slashes.
 - **Workflow Permission Errors**: Ensure repository Settings → Actions → General → **Workflow permissions** is set to *Read and write permissions*.

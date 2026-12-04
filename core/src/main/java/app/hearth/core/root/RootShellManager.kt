@@ -6,10 +6,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,6 +22,9 @@ class RootShellManager @Inject constructor() {
         "/sbin/su",
         "/su/bin/su"
     )
+
+    private val _rootMessage = MutableStateFlow("Root access has not been requested")
+    val rootMessage = _rootMessage.asStateFlow()
 
     private val _isRooted = MutableStateFlow(isDeviceRootedInternal())
     val isRooted: StateFlow<Boolean> = _isRooted.asStateFlow()
@@ -51,13 +54,13 @@ class RootShellManager @Inject constructor() {
     }
 
     suspend fun requestRootPermission(): Boolean = withContext(Dispatchers.IO) {
-        if (!isDeviceRooted()) {
-            _isRootAccessGranted.value = false
-            return@withContext false
-        }
-        val result = execRoot("id", timeoutSeconds = 5)
-        val granted = result.exitCode == 0 && (result.stdout.contains("uid=0") || result.output.contains("root"))
+        _rootMessage.value = "Waiting for your root manager…"
+        val result = execRoot("id", timeoutSeconds = 30)
+        val granted = result.exitCode == 0 && Regex("(^|\\s)uid=0(?:\\D|$)").containsMatchIn(result.stdout)
         _isRootAccessGranted.value = granted
+        if (granted) _isRooted.value = true
+        _rootMessage.value = if (granted) "Root access granted" else
+            "Root access unavailable. A working su installation and a grant from your root manager are required. " + result.output.take(160)
         return@withContext granted
     }
 
@@ -68,40 +71,47 @@ class RootShellManager @Inject constructor() {
         }
 
         try {
-            val processBuilder = ProcessBuilder("su", "-c", trimmed)
-                .redirectErrorStream(false)
+            val processBuilder = ProcessBuilder(suBinaryPaths.firstOrNull { File(it).canExecute() } ?: "su", "-c", trimmed)
+                .redirectErrorStream(true)
 
             val process = processBuilder.start()
-
-            val stdoutBuilder = StringBuilder()
-            val stderrBuilder = StringBuilder()
-
-            val stdoutReader = BufferedReader(InputStreamReader(process.inputStream))
-            val stderrReader = BufferedReader(InputStreamReader(process.errorStream))
-
-            var line: String?
-            while (stdoutReader.readLine().also { line = it } != null) {
-                stdoutBuilder.append(line).append("\n")
+            val captured = ByteArrayOutputStream()
+            val outputTruncated = AtomicBoolean(false)
+            val outputReader = Thread {
+                process.inputStream.use { stream ->
+                    val buffer = ByteArray(4096)
+                    var stored = 0
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count <= 0) break
+                        val writable = minOf(count, MAX_ROOT_OUTPUT_BYTES - stored)
+                        if (writable > 0) {
+                            captured.write(buffer, 0, writable)
+                            stored += writable
+                        }
+                        if (writable < count) outputTruncated.set(true)
+                    }
+                }
+            }.apply {
+                isDaemon = true
+                name = "HearthRootCommandOutput"
+                start()
             }
-            while (stderrReader.readLine().also { line = it } != null) {
-                stderrBuilder.append(line).append("\n")
-            }
 
-            val completed = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+            val completed = process.waitFor(timeoutSeconds.coerceIn(1L, MAX_ROOT_TIMEOUT_SECONDS), TimeUnit.SECONDS)
             val exitCode = if (completed) {
                 try { process.exitValue() } catch (_: Exception) { -1 }
             } else {
                 try { process.destroyForcibly() } catch (_: Exception) {}
                 -1
             }
+            outputReader.join(ROOT_OUTPUT_READER_JOIN_MS)
 
-            val stdoutStr = stdoutBuilder.toString().trim()
-            val stderrStr = stderrBuilder.toString().trim()
+            val stdoutStr = captured.toString(Charsets.UTF_8.name()).trim()
             val combinedOutput = when {
-                !completed -> "Root command timed out after $timeoutSeconds seconds.\n$stdoutStr\n$stderrStr".trim()
-                stdoutStr.isNotEmpty() && stderrStr.isNotEmpty() -> "$stdoutStr\n$stderrStr"
+                !completed -> "Root command timed out after ${timeoutSeconds.coerceIn(1L, MAX_ROOT_TIMEOUT_SECONDS)} seconds.\n$stdoutStr".trim()
+                outputTruncated.get() -> "$stdoutStr\nOutput truncated.".trim()
                 stdoutStr.isNotEmpty() -> stdoutStr
-                stderrStr.isNotEmpty() -> stderrStr
                 else -> "(no output)"
             }
 
@@ -109,12 +119,18 @@ class RootShellManager @Inject constructor() {
                 command = trimmed,
                 exitCode = exitCode,
                 stdout = stdoutStr,
-                stderr = stderrStr,
+                stderr = if (exitCode == 0) "" else stdoutStr,
                 output = combinedOutput
             )
         } catch (e: Exception) {
             val errorMsg = "Exception executing root command '$trimmed': ${e.message}"
             ShellResult(trimmed, -1, "", errorMsg, errorMsg)
         }
+    }
+
+    private companion object {
+        const val MAX_ROOT_OUTPUT_BYTES = 64 * 1024
+        const val MAX_ROOT_TIMEOUT_SECONDS = 60L
+        const val ROOT_OUTPUT_READER_JOIN_MS = 250L
     }
 }

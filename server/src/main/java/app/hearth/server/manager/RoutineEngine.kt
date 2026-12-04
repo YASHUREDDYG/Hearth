@@ -18,50 +18,7 @@ class RoutineEngine @Inject constructor(
     private val snapshotManager: SnapshotManager,
     private val prootAlpineManager: ProotAlpineManager
 ) {
-    private val defaultRoutines = listOf(
-        Routine(
-            id = "rt-01",
-            name = "Thermal Overheat Protection",
-            triggerType = TriggerType.THERMAL_OVERHEAT,
-            triggerCondition = "Temperature > 45.0°C",
-            actionType = ActionType.TELEGRAM_ALERT,
-            actionDetail = "Send Telegram alert & throttle workload",
-            isEnabled = true,
-            lastTriggeredMillis = System.currentTimeMillis() - 14400000L
-        ),
-        Routine(
-            id = "rt-02",
-            name = "Nightly Snapshot Vault",
-            triggerType = TriggerType.SCHEDULED_TIME,
-            triggerCondition = "Daily at 02:00 AM",
-            actionType = ActionType.SNAPSHOT_BACKUP,
-            actionDetail = "Create automated full snapshot",
-            isEnabled = true,
-            lastTriggeredMillis = System.currentTimeMillis() - 43200000L
-        ),
-        Routine(
-            id = "rt-03",
-            name = "Battery Full Safety Pause",
-            triggerType = TriggerType.BATTERY_THRESHOLD,
-            triggerCondition = "Battery Level >= 80%",
-            actionType = ActionType.RESTART_SERVICE,
-            actionDetail = "Pause charging sentry & restart SSH",
-            isEnabled = true,
-            lastTriggeredMillis = null
-        ),
-        Routine(
-            id = "rt-04",
-            name = "Alpine Maintenance Sync",
-            triggerType = TriggerType.SCHEDULED_TIME,
-            triggerCondition = "Weekly on Sunday",
-            actionType = ActionType.RUN_ALPINE_CMD,
-            actionDetail = "apk update && apk upgrade",
-            isEnabled = false,
-            lastTriggeredMillis = null
-        )
-    )
-
-    private val _routines = MutableStateFlow<List<Routine>>(defaultRoutines)
+    private val _routines = MutableStateFlow<List<Routine>>(emptyList())
     val routines: StateFlow<List<Routine>> = _routines.asStateFlow()
 
     fun addRoutine(routine: Routine) {

@@ -21,8 +21,8 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val requestNotificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
+    private val requestServerPermissions = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
         safeStartServerService()
     }
@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        checkAndRequestNotificationPermission()
+        requestPermissionsForServer()
 
         setContent {
             HearthTheme {
@@ -45,21 +45,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun checkAndRequestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val permission = Manifest.permission.POST_NOTIFICATIONS
-            if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
-                try {
-                    requestNotificationPermissionLauncher.launch(permission)
-                } catch (_: Exception) {
-                    safeStartServerService()
-                }
-            } else {
-                safeStartServerService()
-            }
-        } else {
-            safeStartServerService()
-        }
+    private fun requestPermissionsForServer() {
+        val required = buildList {
+            if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (required.isEmpty()) safeStartServerService()
+        else requestServerPermissions.launch(required.toTypedArray())
     }
 
     private fun safeStartServerService() {

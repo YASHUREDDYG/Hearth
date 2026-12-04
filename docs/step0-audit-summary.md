@@ -1,30 +1,15 @@
-# Step 0: Audit Summary
+# Hearth Source Audit
 
-This document classifies every module and proposes a rewrite order for transforming "Homedroid" into "Hearth".
+## Project structure
 
-## Module Classification
+The repository contains seven Gradle modules: `app`, `ui`, `dashboard-api`, `server`, `cluster`, `ai`, and `core`. The app is built with Jetpack Compose and targets Android 12 (API 31) or newer.
 
-The repository currently consists of a single `app` module. The expected legacy architecture (services, supervisor, IPC, native/build pipeline, dashboard API, cluster protocol, AI runtime, routines) is not present in the current filesystem, which appears to be a fresh Jetpack Compose template for "Hearth".
+## Verified flows
 
-| Module | Classification | Notes |
-| --- | --- | --- |
-| `:app` | **REWRITE** | The main application module currently contains only the default Jetpack Compose template. Needs to be rewritten/built to implement Hearth functionality. |
-| *Native Binaries* | **KEEP** | Not found in the current repository. |
-| *Bundled Tools* | **KEEP** | Standard Gradle wrapper is kept. |
+- The foreground service runs the local HTTP dashboard.
+- The dashboard accepts the session PIN and reads device telemetry.
+- Authenticated API routes provide restricted shell access and database operations.
 
-## Proposed Rewrite Order
+## Work requiring a real runtime
 
-Given that the codebase is currently a clean slate, the rewrite order should focus on building the new architecture step-by-step while maintaining a buildable state:
-
-1. **Phase 1: Foundation (KEEP/REWRITE)**
-   * Retain standard Gradle build scripts and `:app` module structure.
-   * Implement core themes and UI infrastructure for Hearth (Material 3, Edge-to-Edge).
-
-2. **Phase 2: Core Architecture**
-   * Introduce Jetpack Navigation 3.
-   * Implement base Adaptive Scaffold layouts.
-
-3. **Phase 3: Feature Implementation**
-   * Gradually build out the Hearth screens and features inside the `app` module, as there are no legacy screens to migrate over.
-
-*(Note: The app is currently buildable and will remain buildable as long as we add new dependencies and components incrementally in `:app`.)*
+The source tree also contains screens and managers for Linux packages, remote tunnels, SSH, snapshots, automation, and clustering. Each must use a real process or network protocol before it can be reported as operational. The feature matrix tracks their runtime status.

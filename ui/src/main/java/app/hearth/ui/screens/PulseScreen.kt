@@ -32,19 +32,13 @@ data class ProcessItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PulseScreen(
-    cpuPercent: Float = 18.5f,
-    ramUsedGb: Float = 3.8f,
-    ramTotalGb: Float = 8.0f,
-    storageUsedGb: Float = 32.4f,
-    storageTotalGb: Float = 128.0f,
-    thermalState: BatteryThermalState = BatteryThermalState(batteryLevel = 84, temperatureCelsius = 34.2f, safetyStatus = SafetyStatus.NORMAL),
-    processes: List<ProcessItem> = listOf(
-        ProcessItem(1042, "sshd (Port 2222)", 4.2f, 32, "Running"),
-        ProcessItem(1105, "hearth-web-server", 2.1f, 128, "Running"),
-        ProcessItem(1201, "cloudflared-tunnel", 1.8f, 64, "Running"),
-        ProcessItem(1340, "proot-alpine-container", 8.4f, 256, "Running"),
-        ProcessItem(1590, "ollama-ai-inference", 2.0f, 1024, "Idle")
-    ),
+    cpuPercent: Float = -1f,
+    ramUsedGb: Float = -1f,
+    ramTotalGb: Float = -1f,
+    storageUsedGb: Float = -1f,
+    storageTotalGb: Float = -1f,
+    thermalState: BatteryThermalState = BatteryThermalState(),
+    processes: List<ProcessItem> = emptyList(),
     onKillProcess: (Int) -> Unit = {}
 ) {
     Scaffold(
@@ -91,17 +85,17 @@ fun PulseScreen(
                         MetricCard(
                             modifier = Modifier.weight(1f),
                             title = "CPU Utilization",
-                            value = "${cpuPercent}%",
-                            subtitle = "8 Cores Active",
-                            progress = cpuPercent / 100f,
+                            value = if (cpuPercent >= 0f) "${cpuPercent}%" else "Unavailable",
+                            subtitle = "CPU utilization API unavailable",
+                            progress = if (cpuPercent >= 0f) (cpuPercent / 100f).coerceIn(0f, 1f) else 0f,
                             icon = Icons.Rounded.Memory
                         )
                         MetricCard(
                             modifier = Modifier.weight(1f),
                             title = "RAM Memory",
-                            value = "${ramUsedGb} GB",
-                            subtitle = "of ${ramTotalGb} GB",
-                            progress = ramUsedGb / ramTotalGb,
+                            value = if (ramUsedGb >= 0f) "${ramUsedGb} GB" else "Unavailable",
+                            subtitle = if (ramTotalGb >= 0f) "of ${ramTotalGb} GB" else "Memory telemetry unavailable",
+                            progress = if (ramTotalGb > 0f) (ramUsedGb / ramTotalGb).coerceIn(0f, 1f) else 0f,
                             icon = Icons.Rounded.PieChart
                         )
                     }
@@ -113,17 +107,17 @@ fun PulseScreen(
                         MetricCard(
                             modifier = Modifier.weight(1f),
                             title = "Storage Space",
-                            value = "${storageUsedGb} GB",
-                            subtitle = "of ${storageTotalGb} GB",
-                            progress = storageUsedGb / storageTotalGb,
+                            value = if (storageUsedGb >= 0f) "${storageUsedGb} GB" else "Unavailable",
+                            subtitle = if (storageTotalGb >= 0f) "of ${storageTotalGb} GB" else "Storage telemetry unavailable",
+                            progress = if (storageTotalGb > 0f) (storageUsedGb / storageTotalGb).coerceIn(0f, 1f) else 0f,
                             icon = Icons.Rounded.SdCard
                         )
                         MetricCard(
                             modifier = Modifier.weight(1f),
                             title = "Thermal Sentry",
-                            value = "${thermalState.temperatureCelsius}°C",
-                            subtitle = "Battery: ${thermalState.batteryLevel}%",
-                            progress = (thermalState.temperatureCelsius / 60.0f).coerceIn(0f, 1f),
+                            value = if (thermalState.temperatureCelsius >= 0f) "${thermalState.temperatureCelsius}°C" else "Unavailable",
+                            subtitle = if (thermalState.batteryLevel >= 0) "Battery: ${thermalState.batteryLevel}%" else "Battery telemetry unavailable",
+                            progress = if (thermalState.temperatureCelsius >= 0f) (thermalState.temperatureCelsius / 60.0f).coerceIn(0f, 1f) else 0f,
                             icon = Icons.Rounded.Thermostat
                         )
                     }
@@ -137,6 +131,16 @@ fun PulseScreen(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 8.dp)
                 )
+            }
+
+            if (processes.isEmpty()) {
+                item {
+                    Text(
+                        text = "Process enumeration is unavailable through the current Android permissions.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
 
             items(processes) { proc ->

@@ -12,5 +12,5 @@ object AiModule {
 
     @Provides
     @Singleton
-    fun provideOnDeviceAiEngine(): OnDeviceAiEngine = OnDeviceAiEngine()
+    fun provideOnDeviceAiEngine(@dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context): OnDeviceAiEngine = OnDeviceAiEngine(context)
 }

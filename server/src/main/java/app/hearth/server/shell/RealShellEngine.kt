@@ -7,9 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.IOException
-import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,6 +19,8 @@ class RealShellEngine @Inject constructor(
     private val _useRoot = MutableStateFlow(false)
     val useRoot: StateFlow<Boolean> = _useRoot.asStateFlow()
 
+    fun isRootAccessGranted(): Boolean = rootShellManager.isRootAccessGranted.value
+
     fun setUseRoot(enabled: Boolean) {
         _useRoot.value = enabled
     }
@@ -29,139 +29,117 @@ class RealShellEngine @Inject constructor(
         _useRoot.value = !_useRoot.value
     }
 
-    private val allowedDiagnosticCommands = setOf(
-        "id", "ls", "df", "free", "uptime", "netstat", "ps", "cat", "ip", "uname", "whoami", "pwd", "echo", "neofetch", "top",
-        "su", "mount", "iptables", "dmesg", "service"
+    private val simpleArgument = Regex("[-A-Za-z0-9_./:=,]+")
+    private val safeFiles = setOf(
+        "/proc/cpuinfo",
+        "/proc/loadavg",
+        "/proc/meminfo",
+        "/proc/uptime",
+        "/proc/version",
+        "/sys/class/power_supply/battery/capacity",
+        "/sys/class/power_supply/battery/status",
+        "/sys/class/power_supply/battery/temp"
     )
+
+    /** Parses a deliberately small command grammar; commands never pass through a shell unprivileged. */
+    private fun parseDiagnosticCommand(command: String): List<String>? {
+        val trimmed = command.trim()
+        if (trimmed.isEmpty() || trimmed.length > 256) return null
+        val args = trimmed.split(Regex("\\s+"))
+        if (args.size > 16 || args.any { !simpleArgument.matches(it) }) return null
+
+        val name = args.first()
+        val options = args.drop(1)
+        val allowed = when (name) {
+            "id", "uptime", "whoami", "pwd", "neofetch" -> options.isEmpty()
+            "uname" -> options.isEmpty() || options.all { it in setOf("-a", "-m", "-r", "-s", "-n", "-v") }
+            "df" -> options.all { it in setOf("-h", "-k", "-m", "-P") }
+            "free" -> options.isEmpty() || options.all { it in setOf("-b", "-k", "-m", "-g", "-h") }
+            "ps" -> options.isEmpty() || options.all { it in setOf("-A", "-e", "-ef") }
+            "netstat" -> options.isEmpty() || options.all { it in setOf("-an", "-rn", "-tuln", "-s") }
+            "ls" -> options.all { it in setOf("-a", "-l", "-la", "-al", "-h") }
+            "cat" -> options.isNotEmpty() && options.all { it in safeFiles }
+            "ip" -> isReadOnlyIpCommand(options)
+            "echo" -> options.size <= 12
+            else -> false
+        }
+        return args.takeIf { allowed }
+    }
+
+    private fun isReadOnlyIpCommand(args: List<String>): Boolean {
+        if (args.isEmpty()) return false
+        val allowedTail = setOf("show", "-brief", "-br", "-4", "-6")
+        val verb = args.first()
+        if (verb !in setOf("addr", "address", "link", "route")) return false
+        return args.drop(1).all { it in allowedTail }
+    }
 
     suspend fun executeCommand(command: String): ShellResult = withContext(Dispatchers.IO) {
         val trimmed = command.trim()
-        if (trimmed.isEmpty()) {
-            return@withContext ShellResult(command, 0, "", "", "")
-        }
+        val parsed = parseDiagnosticCommand(trimmed)
+            ?: return@withContext failure(trimmed, "Security restriction: command or arguments are not allowed.")
 
-        if (_useRoot.value && rootShellManager.isDeviceRooted()) {
-            return@withContext rootShellManager.execRoot(trimmed)
-        }
-
-        val firstWord = trimmed.split("\\s+".toRegex()).firstOrNull() ?: ""
-        val isAllowed = allowedDiagnosticCommands.any { firstWord == it || firstWord.startsWith("./") || firstWord.startsWith("/") }
-
-        if (!isAllowed) {
-            val errorMsg = "Security restriction: Command '$firstWord' is not in the allowed safe diagnostic command set."
-            return@withContext ShellResult(trimmed, 1, "", errorMsg, errorMsg)
+        if (_useRoot.value) {
+            if (!rootShellManager.isDeviceRooted() || !rootShellManager.isRootAccessGranted.value) {
+                return@withContext failure(trimmed, "Root mode is unavailable. Grant root access in the app first.")
+            }
+            // The parser permits only simple tokens and read-only diagnostics before this shell call.
+            return@withContext rootShellManager.execRoot(parsed.joinToString(" "))
         }
 
         try {
-            val processBuilder = try {
-                ProcessBuilder("/system/bin/sh", "-c", trimmed)
-                    .redirectErrorStream(false)
-            } catch (e: SecurityException) {
-                val errorMsg = "SecurityException creating process for '$trimmed': ${e.message}"
-                return@withContext ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-            } catch (e: IOException) {
-                val errorMsg = "IOException creating process for '$trimmed': ${e.message}"
-                return@withContext ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-            } catch (e: Exception) {
-                val errorMsg = "Exception creating process for '$trimmed': ${e.message}"
-                return@withContext ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-            }
-
-            val process = try {
-                processBuilder.start()
-            } catch (e: SecurityException) {
-                val errorMsg = "SecurityException starting process for '$trimmed': ${e.message}"
-                return@withContext ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-            } catch (e: IOException) {
-                val errorMsg = "IOException starting process for '$trimmed': ${e.message}"
-                return@withContext ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-            } catch (e: Exception) {
-                val errorMsg = "Exception starting process for '$trimmed': ${e.message}"
-                return@withContext ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-            }
-
-            val stdoutBuilder = StringBuilder()
-            val stderrBuilder = StringBuilder()
-
-            try {
-                val stdoutReader = BufferedReader(InputStreamReader(process.inputStream))
-                val stderrReader = BufferedReader(InputStreamReader(process.errorStream))
-
-                var line: String?
-                while (stdoutReader.readLine().also { line = it } != null) {
-                    stdoutBuilder.append(line).append("\n")
+            val process = ProcessBuilder(parsed)
+                .redirectErrorStream(true)
+                .start()
+            val captured = ByteArrayOutputStream()
+            val outputReader = Thread {
+                process.inputStream.use { stream ->
+                    val buffer = ByteArray(4096)
+                    var remaining = MAX_OUTPUT_BYTES
+                    while (remaining > 0) {
+                        val count = stream.read(buffer, 0, minOf(buffer.size, remaining))
+                        if (count <= 0) break
+                        captured.write(buffer, 0, count)
+                        remaining -= count
+                    }
                 }
-                while (stderrReader.readLine().also { line = it } != null) {
-                    stderrBuilder.append(line).append("\n")
-                }
-            } catch (e: IOException) {
-                stderrBuilder.append("IOException reading streams: ").append(e.message).append("\n")
-            } catch (e: Exception) {
-                stderrBuilder.append("Exception reading streams: ").append(e.message).append("\n")
+            }.apply {
+                isDaemon = true
+                name = "HearthDiagnosticOutput"
+                start()
             }
 
-            val completed = try {
-                process.waitFor(5, TimeUnit.SECONDS)
-            } catch (e: InterruptedException) {
-                try { process.destroyForcibly() } catch (_: Exception) {}
-                val errorMsg = "InterruptedException waiting for process '$trimmed': ${e.message}"
-                return@withContext ShellResult(trimmed, -1, stdoutBuilder.toString().trim(), errorMsg, errorMsg)
-            } catch (e: Exception) {
-                try { process.destroyForcibly() } catch (_: Exception) {}
-                val errorMsg = "Exception waiting for process '$trimmed': ${e.message}"
-                return@withContext ShellResult(trimmed, -1, stdoutBuilder.toString().trim(), errorMsg, errorMsg)
-            }
+            val completed = process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            if (!completed) process.destroyForcibly()
+            outputReader.join(OUTPUT_READER_JOIN_MS)
 
-            val exitCode = if (completed) {
-                try { process.exitValue() } catch (_: Exception) { -1 }
-            } else {
-                try { process.destroyForcibly() } catch (_: Exception) {}
-                -1
+            val output = captured.toString(Charsets.UTF_8.name()).trim()
+            val exitCode = if (completed) process.exitValue() else -1
+            val finalOutput = when {
+                !completed -> "Command timed out after $COMMAND_TIMEOUT_SECONDS seconds.\n$output".trim()
+                outputReader.isAlive -> "$output\nOutput truncated.".trim()
+                else -> output.ifBlank { "(no output)" }
             }
-
-            val stdoutStr = stdoutBuilder.toString().trim()
-            val stderrStr = stderrBuilder.toString().trim()
-            val combinedOutput = when {
-                !completed -> "Command timed out after 5 seconds.\n$stdoutStr\n$stderrStr".trim()
-                stdoutStr.isNotEmpty() && stderrStr.isNotEmpty() -> "$stdoutStr\n$stderrStr"
-                stdoutStr.isNotEmpty() -> stdoutStr
-                stderrStr.isNotEmpty() -> stderrStr
-                else -> "(no output)"
-            }
-
             ShellResult(
                 command = trimmed,
                 exitCode = exitCode,
-                stdout = stdoutStr,
-                stderr = stderrStr,
-                output = combinedOutput
+                stdout = output,
+                stderr = "",
+                output = finalOutput
             )
-        } catch (e: IOException) {
-            val errorMsg = "IOException executing command '$trimmed': ${e.message}"
-            ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-        } catch (e: SecurityException) {
-            val errorMsg = "SecurityException executing command '$trimmed': ${e.message}"
-            ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-        } catch (e: InterruptedException) {
-            val errorMsg = "InterruptedException executing command '$trimmed': ${e.message}"
-            ShellResult(trimmed, -1, "", errorMsg, errorMsg)
-        } catch (e: Exception) {
-            val errorMsg = "Error executing command '$trimmed': ${e.message}"
-            ShellResult(trimmed, -1, "", errorMsg, errorMsg)
+        } catch (error: Exception) {
+            failure(trimmed, "Diagnostic command failed: ${error.message ?: error.javaClass.simpleName}")
         }
     }
 
-    fun validateCommand(command: String): Boolean {
-        if (_useRoot.value && rootShellManager.isDeviceRooted()) {
-            return true
-        }
-        return try {
-            val trimmed = command.trim()
-            if (trimmed.isEmpty()) return false
-            val firstWord = trimmed.split("\\s+".toRegex()).firstOrNull() ?: ""
-            allowedDiagnosticCommands.contains(firstWord) || firstWord.startsWith("/") || firstWord.startsWith("./")
-        } catch (e: Exception) {
-            false
-        }
+    fun validateCommand(command: String): Boolean = parseDiagnosticCommand(command) != null
+
+    private fun failure(command: String, message: String) =
+        ShellResult(command, 1, "", message, message)
+
+    private companion object {
+        const val MAX_OUTPUT_BYTES = 64 * 1024
+        const val COMMAND_TIMEOUT_SECONDS = 5L
+        const val OUTPUT_READER_JOIN_MS = 250L
     }
 }

@@ -43,7 +43,12 @@ fun SettingsScreen(
 
     var testAlertStatus by remember { mutableStateOf<String?>(null) }
 
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> if (uri != null) runCatching { viewModel.selectBackupFolder(uri) }.onFailure { testAlertStatus = "Could not use this folder" } }
+
     SettingsScreenContent(
+        onPickFolder = { picker.launch(null) },
         sentryConfig = sentryConfig,
         alertConfig = alertConfig,
         snapshotConfig = snapshotConfig,
@@ -56,13 +61,14 @@ fun SettingsScreen(
         onUpdateSnapshotConfig = viewModel::updateSnapshotConfig,
         onSendTestAlert = {
             val event = viewModel.sendTestAlert()
-            testAlertStatus = if (event != null) "Test alert sent to Telegram/Webhook successfully!" else "Alert failed (disabled)."
+            testAlertStatus = if (event != null) "Test event recorded locally. No external delivery provider is configured." else "Local alert recording is disabled."
         }
     )
 }
 
 @Composable
 fun SettingsScreenContent(
+    onPickFolder: () -> Unit = {},
     sentryConfig: SentryConfig,
     alertConfig: AlertConfig,
     snapshotConfig: SnapshotConfig,
@@ -139,9 +145,9 @@ fun SettingsScreenContent(
 
                     Text(
                         text = if (isRooted)
-                            "When charge limit (${sentryConfig.targetThresholdPercent}%) or thermal limit is reached, Hearth directly writes to Linux kernel sysfs nodes via SU root shell to halt battery charging."
+                            "When enabled, Hearth can request root access and attempt to stop charging at the configured limit. Device support varies; check the charging state after enabling."
                         else
-                            "Device is not rooted. Hearth uses smart plug webhooks and notification alerts as fallback hardware protection.",
+                            "Root access is unavailable. Hearth can show battery and temperature readings but cannot stop hardware charging.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -204,7 +210,7 @@ fun SettingsScreenContent(
                                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "Triggers thermal throttling on overheat",
+                                text = "Records a thermal warning when the measured battery temperature crosses this limit.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -228,75 +234,46 @@ fun SettingsScreenContent(
 
                     SettingToggleRow(
                         title = "Enable Battery Protection",
-                        subtitle = "Auto-halt charging when target limit reached",
+                        subtitle = "On a rooted compatible phone, attempt charging control at the target limit.",
                         checked = sentryConfig.enableProtection,
                         onCheckedChange = { onUpdateSentryConfig(sentryConfig.copy(enableProtection = it)) }
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    SettingToggleRow(
-                        title = "Auto-Throttle on Overheat",
-                        subtitle = "Limit CPU power state when temperature exceeds limit",
-                        checked = sentryConfig.autoThrottleOnOverheat,
-                        onCheckedChange = { onUpdateSentryConfig(sentryConfig.copy(autoThrottleOnOverheat = it)) }
+                    Text(
+                        text = "CPU throttling cannot be controlled by this app.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
         }
 
-        // 3. TELEGRAM BOT & WEBHOOK ALERTS CARD
+        // 3. LOCAL ALERT HISTORY CARD
         item {
             HearthCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     SectionHeader(
                         icon = Icons.Rounded.NotificationsActive,
-                        title = "Telegram Bot & Webhook Alerts"
+                        title = "Local Alert History"
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     SettingToggleRow(
-                        title = "Alert System Active",
-                        subtitle = "Dispatch notifications on thermal & server events",
+                        title = "Record alert events",
+                        subtitle = "Events are stored in this app. External delivery is unavailable.",
                         checked = alertConfig.isEnabled,
                         onCheckedChange = { onUpdateAlertConfig(alertConfig.copy(isEnabled = it)) }
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    OutlinedTextField(
-                        value = alertConfig.webhookUrl,
-                        onValueChange = { onUpdateAlertConfig(alertConfig.copy(webhookUrl = it)) },
-                        label = { Text("Webhook URL") },
-                        placeholder = { Text("https://hooks.slack.com/services/...") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedTextField(
-                        value = alertConfig.telegramBotToken,
-                        onValueChange = { onUpdateAlertConfig(alertConfig.copy(telegramBotToken = it)) },
-                        label = { Text("Telegram Bot Token") },
-                        placeholder = { Text("123456789:ABCdefGhIJKlmNoPQ...") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedTextField(
-                        value = alertConfig.telegramChatId,
-                        onValueChange = { onUpdateAlertConfig(alertConfig.copy(telegramChatId = it)) },
-                        label = { Text("Telegram Chat ID") },
-                        placeholder = { Text("-100123456789") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
+                    Text(
+                        text = "Test alerts and device warnings are recorded locally. Hearth does not send them to a webhook or Telegram in this build.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -305,7 +282,7 @@ fun SettingsScreenContent(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    AlertChannel.entries.forEach { channel ->
+                    listOf(AlertChannel.BATTERY_HIGH_TEMP, AlertChannel.BATTERY_FULL).forEach { channel ->
                         val isChecked = channel in alertConfig.enabledChannels
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -326,10 +303,9 @@ fun SettingsScreenContent(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = when (channel) {
-                                    AlertChannel.BATTERY_HIGH_TEMP -> "High Battery Temp (>45°C)"
-                                    AlertChannel.BATTERY_FULL -> "Charge Threshold Reached (80%)"
-                                    AlertChannel.SERVER_OFFLINE -> "Server Offline / Heartbeat"
-                                    AlertChannel.STORAGE_LOW -> "Low Storage Warning (<10%)"
+                                    AlertChannel.BATTERY_HIGH_TEMP -> "High battery temperature (> ${sentryConfig.maxTempCelsius}°C)"
+                                    AlertChannel.BATTERY_FULL -> "Charge threshold reached (${sentryConfig.targetThresholdPercent}%)"
+                                    else -> channel.name
                                 },
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -345,7 +321,7 @@ fun SettingsScreenContent(
                     ) {
                         Icon(imageVector = Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Send Test Notification Alert", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        Text("Record Test Alert", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     }
 
                     if (testAlertStatus != null) {
@@ -360,7 +336,7 @@ fun SettingsScreenContent(
                     if (alertHistoryCount > 0) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Dispatched $alertHistoryCount alert event(s) in current session.",
+                            text = "Recorded $alertHistoryCount local alert event(s) in this session.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -380,11 +356,23 @@ fun SettingsScreenContent(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    SettingToggleRow(
-                        title = "Automated System Snapshots",
-                        subtitle = "Periodic backups of server containers & data",
-                        checked = snapshotConfig.autoBackupEnabled,
-                        onCheckedChange = { onUpdateSnapshotConfig(snapshotConfig.copy(autoBackupEnabled = it)) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Scheduled backups", Modifier.weight(1f))
+                        Switch(snapshotConfig.autoBackupEnabled, onCheckedChange = {
+                            onUpdateSnapshotConfig(snapshotConfig.copy(autoBackupEnabled = it))
+                        })
+                    }
+                    if (snapshotConfig.autoBackupEnabled) {
+                        BackupFrequency.entries.forEach { frequency ->
+                            FilterChip(selected = frequency == snapshotConfig.frequency,
+                                onClick = { onUpdateSnapshotConfig(snapshotConfig.copy(frequency = frequency)) },
+                                label = { Text(frequency.name.lowercase().replaceFirstChar { it.uppercase() }) })
+                        }
+                    }
+                    Text(
+                        text = "Android runs scheduled snapshots in the background. Timing depends on device power settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -401,32 +389,21 @@ fun SettingsScreenContent(
                         )
                         FilterChip(
                             selected = snapshotConfig.backupTarget == BackupTarget.REMOTE_CLOUD,
-                            onClick = { onUpdateSnapshotConfig(snapshotConfig.copy(backupTarget = BackupTarget.REMOTE_CLOUD)) },
-                            label = { Text("Remote Cloud") },
+                            onClick = onPickFolder,
+                            label = { Text("Choose folder�") },
                             shape = CircleShape
                         )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("Backup Schedule", style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold))
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BackupFrequency.entries.forEach { freq ->
-                            FilterChip(
-                                selected = snapshotConfig.frequency == freq,
-                                onClick = { onUpdateSnapshotConfig(snapshotConfig.copy(frequency = freq)) },
-                                label = { Text(freq.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                                shape = CircleShape
-                            )
-                        }
-                    }
                 }
             }
         }
 
-        // 5. ABOUT SECTION WITH GPL-3.0 HOMEDROID CREDIT
+        item { SiteSettings() }
+        item { RuntimeToolsCard() }
+
+        // 5. ABOUT SECTION
         item {
             HearthCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp)) {
@@ -444,13 +421,13 @@ fun SettingsScreenContent(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Licensed under GNU General Public License v3.0 (GPL-3.0)",
+                        text = "Licensed under the MIT License",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Includes credits and code adapted from Homedroid GPL-3.0 Android project. Powered by embedded Alpine Linux proot, real ProcessBuilder shell engines, and on-device neural AI models.",
+                        text = "Hearth provides a local dashboard, device telemetry, and phone-side administration tools.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary
                     )
