@@ -33,7 +33,10 @@ class HearthHttpServer @Inject constructor(
     private val ai: app.hearth.ai.OnDeviceAiEngine = app.hearth.ai.OnDeviceAiEngine(context),
     siteHost: app.hearth.server.manager.FolderSite? = null,
     snapshots: app.hearth.server.manager.SnapshotManager? = null,
-    private val privilegeManager: PrivilegeManager = PrivilegeManager(context, app.hearth.core.root.RootShellManager())
+    private val privilegeManager: PrivilegeManager = PrivilegeManager(context, app.hearth.core.root.RootShellManager()),
+    private val sshServer: app.hearth.server.manager.SshSftpServerManager? = null,
+    private val alpine: app.hearth.server.manager.ProotAlpineManager? = null,
+    private val tunnels: app.hearth.server.manager.TunnelManager? = null
 ) {
     private val site by lazy { siteHost ?: app.hearth.server.manager.FolderSite(context) }
 
@@ -45,8 +48,11 @@ class HearthHttpServer @Inject constructor(
                 "/status" -> "Hearth server " + (if (isRunning) "running" else "stopped") +
                     " on port " + port + ". Website: " + site.status.value +
                     ". Selected AI: " + ai.activeModel.value.name
-                "/services" -> "Available services: dashboard, telemetry, diagnostics, database, snapshots, AI, and website hosting. " +
-                    "Termux services are controlled from Settings."
+                "/services", "/service-status" -> "Services: dashboard=${if (isRunning) "running" else "stopped"}, website=${site.status.value}, " +
+                    "ssh=${if (sshServer?.sshStatus?.value?.isRunning == true) "running" else "unavailable"}, " +
+                    "alpine=${if (alpine?.alpineStatus?.value?.isRunning == true) "running" else "unavailable"}, " +
+                    "tunnel=${if (tunnels?.tunnelStatus?.value?.isActive == true) "running" else "unavailable"}. " +
+                    "Only services with an installed runtime can be started; no action is reported as successful otherwise."
                 "/privileges" -> privilegeManager.summary()
                 "/telemetry" -> {
                     val t = telemetryManager.getLatestTelemetry()
@@ -66,6 +72,12 @@ class HearthHttpServer @Inject constructor(
                     "Created local backup " + snapshot.name + " (" + snapshot.sizeBytes + " bytes)."
                 }
                 "/stop-site" -> { site.unshare(); "Website sharing stopped." }
+                "/start-ssh" -> if (sshServer?.startServer() == true) "SSH server started." else "SSH server unavailable: no SSH daemon is installed."
+                "/stop-ssh" -> { sshServer?.stopServer(); "SSH server stopped or was already unavailable." }
+                "/start-alpine" -> { alpine?.startAlpineEnvironment(); if (alpine?.alpineStatus?.value?.isRunning == true) "Alpine started." else "Alpine unavailable: install a supported runtime first." }
+                "/stop-alpine" -> { alpine?.stopAlpineEnvironment(); "Alpine stopped." }
+                "/start-tunnel" -> { val url = tunnels?.startGlobalTunnel().orEmpty(); if (url.isBlank()) "Tunnel unavailable: no tunnel provider is configured." else "Tunnel started at $url." }
+                "/stop-tunnel" -> { tunnels?.stopGlobalTunnel(); "Tunnel stopped." }
                 else -> throw IllegalArgumentException("Unknown action")
             }
         }

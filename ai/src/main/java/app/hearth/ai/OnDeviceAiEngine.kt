@@ -146,6 +146,7 @@ class OnDeviceAiEngine(private val context: Context) {
         val command = when (prompt.trim().lowercase()) {
             "/status", "check hearth status", "what is the server status" -> "/status"
             "/services", "list hearth services", "what services are available" -> "/services"
+            "/service-status", "show all server status", "show app servers" -> "/service-status"
             "/telemetry", "show telemetry", "show device health", "battery status" -> "/telemetry"
             "/diagnostics", "run diagnostics", "diagnose hearth" -> "/diagnostics"
             "/database", "show database status", "list database collections" -> "/database"
@@ -155,6 +156,12 @@ class OnDeviceAiEngine(private val context: Context) {
             "/stop-server", "stop hearth server" -> "/stop-server"
             "/backup", "create a backup", "back up hearth" -> "/backup"
             "/stop-site", "stop website sharing" -> "/stop-site"
+            "/start-ssh", "start ssh server" -> "/start-ssh"
+            "/stop-ssh", "stop ssh server" -> "/stop-ssh"
+            "/start-alpine", "start alpine" -> "/start-alpine"
+            "/stop-alpine", "stop alpine" -> "/stop-alpine"
+            "/start-tunnel", "start tunnel" -> "/start-tunnel"
+            "/stop-tunnel", "stop tunnel" -> "/stop-tunnel"
             else -> null
         }
         if (command != null) return serviceAction?.invoke(command) ?: error("Start the Hearth server to use service actions.")

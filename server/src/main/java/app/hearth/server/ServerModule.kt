@@ -115,8 +115,11 @@ object ServerModule {
         ai: app.hearth.ai.OnDeviceAiEngine,
         site: app.hearth.server.manager.FolderSite,
         snapshots: SnapshotManager,
-        privilegeManager: PrivilegeManager
+        privilegeManager: PrivilegeManager,
+        sshServer: SshSftpServerManager,
+        alpine: ProotAlpineManager,
+        tunnels: TunnelManager
     ): HearthHttpServer = HearthHttpServer(
-        context, telemetryManager, shellEngine, databaseManager, ai, site, snapshots, privilegeManager
+        context, telemetryManager, shellEngine, databaseManager, ai, site, snapshots, privilegeManager, sshServer, alpine, tunnels
     )
 }

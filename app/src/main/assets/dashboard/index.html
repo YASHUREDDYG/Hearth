@@ -287,7 +287,7 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
         <div id="ai-models" aria-live="polite"></div>
         <p id="ai-download-status"></p>
         <form id="local-chat-form">
-          <p>Service commands: /status, /services, /start-server, /stop-server, /backup, and /stop-site. Hearth only reports an action as complete after the local service confirms it.</p>
+          <p>Service commands: /status, /service-status, /start-server, /stop-server, /start-ssh, /start-alpine, /start-tunnel, /backup, and /stop-site. Hearth reports an action only after the local manager confirms it; unavailable runtimes stay unavailable.</p>
           <label for="local-prompt">Message</label>
           <textarea id="local-prompt" required maxlength="2000" rows="3"></textarea>
           <button type="submit">Send</button>
