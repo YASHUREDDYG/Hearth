@@ -535,7 +535,8 @@ class HearthHttpServer @Inject constructor(
                 enabled = body.optBoolean("enabled", false),
                 endpoint = body.getString("endpoint"),
                 apiKey = body.optString("apiKey"),
-                model = body.getString("model")
+                model = body.getString("model"),
+                internetKnowledge = body.optBoolean("internetKnowledge", true)
             )
             jsonResponse(200, "OK", ai.networkConfig().toString())
         } catch (e: Exception) {

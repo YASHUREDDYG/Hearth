@@ -294,8 +294,9 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
         </form>
         <p id="local-answer" aria-live="polite"></p>
         <form id="network-ai-form">
-          <p>Optional network AI: configure an OpenAI-compatible endpoint. Prompts leave the phone only when enabled.</p>
+          <p>Optional network AI: configure an OpenAI-compatible endpoint. Hearth can also fetch current web context before answering.</p>
           <label><input id="network-ai-enabled" type="checkbox"> Enable network AI</label>
+          <label><input id="internet-knowledge-enabled" type="checkbox" checked> Use current web knowledge for every model</label>
           <input id="network-ai-endpoint" type="url" placeholder="https://provider.example" autocomplete="off">
           <input id="network-ai-model" type="text" placeholder="Model name" maxlength="128" autocomplete="off">
           <input id="network-ai-key" type="password" placeholder="API key (stored locally)" autocomplete="off">

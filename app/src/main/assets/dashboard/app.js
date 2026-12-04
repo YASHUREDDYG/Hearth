@@ -107,6 +107,7 @@
       document.getElementById('network-ai-endpoint').value = data.endpoint || '';
       document.getElementById('network-ai-model').value = data.model || '';
       document.getElementById('network-ai-status').textContent = data.enabled ? 'Enabled' : 'Local AI mode';
+      document.getElementById('internet-knowledge-enabled').checked = data.internetKnowledge !== false;
     } catch { /* retry when the AI view is opened again */ }
   }
   document.getElementById('network-ai-form')?.addEventListener('submit', async event => {
@@ -117,7 +118,8 @@
         enabled: document.getElementById('network-ai-enabled').checked,
         endpoint: document.getElementById('network-ai-endpoint').value,
         model: document.getElementById('network-ai-model').value,
-        apiKey: document.getElementById('network-ai-key').value
+        apiKey: document.getElementById('network-ai-key').value,
+        internetKnowledge: document.getElementById('internet-knowledge-enabled').checked
       })});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not save network AI settings');

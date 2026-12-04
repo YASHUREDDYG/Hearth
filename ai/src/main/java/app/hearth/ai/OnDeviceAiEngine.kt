@@ -9,6 +9,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.URL
 import java.net.HttpURLConnection
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +59,7 @@ class OnDeviceAiEngine(private val context: Context) {
     private val networkPreferences = context.getSharedPreferences("hearth_ai_network", Context.MODE_PRIVATE)
     private val _networkEnabled = MutableStateFlow(networkPreferences?.getBoolean("enabled", false) ?: false)
     val networkEnabled: StateFlow<Boolean> = _networkEnabled.asStateFlow()
+    private val _internetKnowledgeEnabled = MutableStateFlow(networkPreferences?.getBoolean("internet_knowledge", true) ?: true)
     val downloadProgress = MutableStateFlow<Float?>(null)
 
     @Synchronized
@@ -156,7 +158,8 @@ class OnDeviceAiEngine(private val context: Context) {
             else -> null
         }
         if (command != null) return serviceAction?.invoke(command) ?: error("Start the Hearth server to use service actions.")
-        if (_networkEnabled.value) return generateRemote(prompt, prior)
+        val enrichedPrompt = enrichWithInternetKnowledge(prompt)
+        if (_networkEnabled.value) return generateRemote(enrichedPrompt, prior)
         val modelFile = file(selected.value.id)
         check(modelFile.isFile) { "Download the selected model in the AI screen first." }
         require(prompt.isNotBlank() && prompt.length <= 2000) { "Enter up to 2,000 characters." }
@@ -185,25 +188,56 @@ class OnDeviceAiEngine(private val context: Context) {
                         seed = 7
                     )
                 )
-                engine.createConversation(conversationConfig).use { return it.sendMessage(prompt).toString() }
+                engine.createConversation(conversationConfig).use { return it.sendMessage(enrichedPrompt).toString() }
             }
         } finally { generating.set(false) }
     }
 
-    fun configureNetwork(enabled: Boolean, endpoint: String, apiKey: String, model: String) {
+    fun configureNetwork(enabled: Boolean, endpoint: String, apiKey: String, model: String, internetKnowledge: Boolean = _internetKnowledgeEnabled.value) {
         val normalizedEndpoint = endpoint.trim().removeSuffix("/")
         require(normalizedEndpoint.startsWith("https://") || normalizedEndpoint.startsWith("http://")) { "Network endpoint must use http or https." }
         require(model.isNotBlank() && model.length <= 128) { "Enter a valid remote model name." }
         networkPreferences?.edit()?.putBoolean("enabled", enabled)?.putString("endpoint", normalizedEndpoint)
-            ?.putString("api_key", apiKey)?.putString("model", model)?.apply()
+            ?.putString("api_key", apiKey)?.putString("model", model)?.putBoolean("internet_knowledge", internetKnowledge)?.apply()
         _networkEnabled.value = enabled
+        _internetKnowledgeEnabled.value = internetKnowledge
     }
 
     fun networkConfig(): JSONObject = JSONObject().apply {
         put("enabled", _networkEnabled.value)
         put("endpoint", networkPreferences?.getString("endpoint", "") ?: "")
         put("model", networkPreferences?.getString("model", "") ?: "")
+        put("internetKnowledge", _internetKnowledgeEnabled.value)
         put("configured", !networkPreferences?.getString("endpoint", "").isNullOrBlank())
+    }
+
+    private fun enrichWithInternetKnowledge(prompt: String): String {
+        if (!_internetKnowledgeEnabled.value || prompt.length < 3 || prompt.startsWith("/")) return prompt
+        val knowledge = runCatching {
+            val query = URLEncoder.encode(prompt.take(240), Charsets.UTF_8.name())
+            val connection = (URL("https://api.duckduckgo.com/?q=$query&format=json&no_html=1&skip_disambig=1").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 8000
+                setRequestProperty("User-Agent", "Hearth/1.0 knowledge")
+            }
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            connection.disconnect()
+            val json = JSONObject(body)
+            val snippets = mutableListOf<String>()
+            json.optString("AbstractText").takeIf { it.isNotBlank() }?.let { snippets += it }
+            fun collect(items: JSONArray?) {
+                if (items == null || snippets.size >= 4) return
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    item.optString("Text").takeIf { it.isNotBlank() }?.let { snippets += it }
+                    collect(item.optJSONArray("Topics"))
+                    if (snippets.size >= 4) break
+                }
+            }
+            collect(json.optJSONArray("RelatedTopics"))
+            snippets.joinToString("\n- ") { it.take(700) }.takeIf { it.isNotBlank() }
+        }.getOrNull()
+        return if (knowledge.isNullOrBlank()) prompt else "Use this current web context when it is relevant:\n- $knowledge\n\nUser question: $prompt"
     }
 
     private fun generateRemote(prompt: String, prior: List<AiChatMessage>): String {
