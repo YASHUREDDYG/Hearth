@@ -33,22 +33,6 @@
   --transition-smooth: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Dark Mode Theme Overrides */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg-color: #161514;
-    --surface-color: #1E1D1B;
-    --border-color: #33312C;
-    --text-primary: #ECEADF;
-    --text-secondary: #A39F93;
-    --accent-color: #E07A57;
-    --accent-pressed: #C96442;
-    --accent-light: #2D221D;
-    --card-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.3);
-    --card-shadow-hover: 0 12px 30px -4px rgba(0, 0, 0, 0.45);
-  }
-}
-
 /* Base Reset & Global Styles */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -62,12 +46,32 @@ html {
 }
 
 body {
+  position: relative;
   background-color: var(--bg-color);
   color: var(--text-primary);
   font-family: var(--font-sans);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* A quiet, transparent Hearth watermark keeps the page branded without
+   competing with content or reducing contrast. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: #11100f;
+  opacity: 0.035;
+  -webkit-mask: url('./hearth-logo.svg') center 34% / min(64vw, 520px) auto no-repeat;
+  mask: url('./hearth-logo.svg') center 34% / min(64vw, 520px) auto no-repeat;
+}
+
+body > * {
+  position: relative;
+  z-index: 2;
 }
 
 /* Typography Helpers */
@@ -129,12 +133,6 @@ code, pre {
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-color);
   padding: 1.1rem 0;
-}
-
-@media (prefers-color-scheme: dark) {
-  .navbar {
-    background-color: rgba(22, 21, 20, 0.85);
-  }
 }
 
 .nav-container {
@@ -392,12 +390,6 @@ code, pre {
   background-color: rgba(230, 227, 216, 0.25);
   border-top: 1px solid var(--border-color);
   border-bottom: 1px solid var(--border-color);
-}
-
-@media (prefers-color-scheme: dark) {
-  .diagram-section {
-    background-color: rgba(30, 29, 27, 0.4);
-  }
 }
 
 .diagram-container {
