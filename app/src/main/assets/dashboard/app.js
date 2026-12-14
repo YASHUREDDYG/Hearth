@@ -135,12 +135,17 @@
   window.secureFetch = secureFetch;
   async function changeWebsite(method) {
     const output = document.getElementById('site-status');
+    const badge = document.getElementById('site-status-badge');
     try {
       const options = {method};
       if (method === 'PUT') options.body = JSON.stringify({html: document.getElementById('site-html').value});
       const response = await secureFetch('/api/website', options);
       const result = await response.json();
       output.textContent = result.error || result.status || 'Request failed';
+      if (badge) {
+        badge.textContent = result.running ? 'Sharing on LAN' : 'Not published';
+        badge.classList.toggle('online', Boolean(result.running));
+      }
       if (result.running) {
         const link = document.createElement('a');
         const url = new URL(location.origin);
@@ -150,8 +155,10 @@
         link.target = '_blank';
         link.rel = 'noopener';
         output.append(' ', link);
+        const endpoint = document.getElementById('site-endpoint');
+        if (endpoint) endpoint.textContent = `${url.origin}/`.replace(`:${url.port}`, ':8088');
       }
-    } catch { output.textContent = 'Could not connect to Hearth.'; }
+    } catch { output.textContent = 'Could not connect to Hearth.'; if (badge) badge.textContent = 'Connection error'; }
   }
   document.getElementById('website-form')?.addEventListener('submit', e => { e.preventDefault(); changeWebsite('PUT'); });
   document.getElementById('stop-site')?.addEventListener('click', () => changeWebsite('DELETE'));
@@ -574,6 +581,8 @@ fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
 
       const data = await res.json();
       const services = data.services || [];
+      const summary = document.getElementById('spaces-summary');
+      if (summary) summary.textContent = `${services.filter(s => s.isRunning).length} of ${services.length} services online`;
 
       container.innerHTML = '';
       services.forEach(svc => {

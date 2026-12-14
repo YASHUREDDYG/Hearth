@@ -265,21 +265,30 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
       <section id="spaces" class="view">
         <header class="section-header">
           <div>
-            <h2 class="section-title">Service Spaces & App Templates</h2>
-            <p class="section-subtitle">Check which Hearth services are available in this build</p>
+            <p class="eyebrow">LOCAL SERVICES</p>
+            <h2 class="section-title">Spaces</h2>
+            <p class="section-subtitle">Host a private local page and see which Hearth services are available on this phone.</p>
           </div>
+          <span class="pill-badge" id="spaces-summary">Loading services</span>
         </header>
-        <form id="website-form">
-          <h3>Host a website</h3>
-          <label for="site-html">Home page HTML</label>
-          <textarea id="site-html" rows="5" required maxlength="131072"></textarea>
-          <p>Publishing replaces the currently shared site. Anyone on your local network can open it on port 8088.</p>
-          <button type="submit">Publish page</button>
-          <button type="button" id="stop-site">Stop sharing</button>
-          <output id="site-status" aria-live="polite"></output>
-        </form>
+        <div class="spaces-layout">
+          <form id="website-form" class="dashboard-card website-card">
+            <div class="card-heading"><div><span class="eyebrow">PUBLISH</span><h3>Host a website</h3></div><span class="status-badge" id="site-status-badge">Not published</span></div>
+            <p class="helper-copy">Serve a simple HTML page from this phone on your local network. Publishing replaces the current shared page.</p>
+            <label for="site-html">Home page HTML</label>
+            <textarea id="site-html" rows="8" required maxlength="131072" placeholder="<h1>Hello from Hearth</h1>"></textarea>
+            <div class="form-actions"><button class="button button-primary" type="submit">Publish page</button><button class="button button-secondary" type="button" id="stop-site">Stop sharing</button></div>
+            <output id="site-status" class="inline-feedback" aria-live="polite"></output>
+            <div class="endpoint-callout"><span class="callout-label">LOCAL ADDRESS</span><code id="site-endpoint">http://PHONE-IP:8088/</code></div>
+          </form>
+          <div class="dashboard-card spaces-info-card">
+            <div class="card-heading"><div><span class="eyebrow">HOW IT WORKS</span><h3>Local by default</h3></div><span class="icon-tile">↗</span></div>
+            <p class="helper-copy">Your page stays on the connected phone. People on the same Wi‑Fi can open the address shown after publishing.</p>
+            <div class="space-steps"><div><b>01</b><span>Write or paste HTML</span></div><div><b>02</b><span>Publish to port 8088</span></div><div><b>03</b><span>Stop sharing any time</span></div></div>
+          </div>
+        </div>
         <div class="spaces-grid" id="spaces-cards-container" aria-live="polite">
-          <p class="space-meta">Loading available Hearth services…</p>
+          <div class="loading-state">Loading available Hearth services…</div>
         </div>
       </section>
 

@@ -439,6 +439,21 @@ button, input, textarea { font-family: inherit; }
 .space-icon { font-size: 24px; }
 .space-title { font-family: var(--font-serif); font-size: 18px; }
 .space-meta { font-size: 12px; color: var(--text-secondary); margin-bottom: 16px; }
+.spaces-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr); gap: 16px; margin-bottom: 18px; }
+.website-card, .spaces-info-card { padding: 22px; }
+.website-card label { display: block; margin: 16px 0 8px; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.website-card textarea { width: 100%; min-height: 150px; resize: vertical; }
+.website-card .form-actions { margin-top: 14px; }
+.status-badge { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: var(--bg-input); color: var(--text-secondary); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.status-badge.online { color: var(--accent-sage); background: var(--success-soft, #e8f4eb); }
+.endpoint-callout { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 11px 13px; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); background: var(--bg-input); overflow: auto; }
+.callout-label { color: var(--text-secondary); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.endpoint-callout code { color: var(--accent-clay); font-size: 12px; white-space: nowrap; }
+.icon-tile { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--accent-clay); background: var(--active-overlay); font-size: 18px; }
+.space-steps { display: grid; gap: 10px; margin-top: 20px; }
+.space-steps div { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-primary); font-size: 13px; }
+.space-steps b { color: var(--accent-clay); font-family: var(--font-mono); font-size: 11px; }
+.loading-state { padding: 22px; border: 1px dashed var(--border-hairline); border-radius: var(--radius-md); color: var(--text-secondary); }
 
 @media (max-width: 860px) {
   .app-header { height: auto; min-height: 64px; padding: 12px 16px; gap: 10px; flex-wrap: wrap; }
@@ -451,6 +466,7 @@ button, input, textarea { font-family: inherit; }
   .sidebar-footer { display: none; }
   .main-content { padding: 24px 16px 40px; }
   .db-workspace, .ai-layout { grid-template-columns:1fr; }
+  .spaces-layout { grid-template-columns: 1fr; }
   .ai-network-card { grid-column:auto; }
   .project-console form, .input-grid { grid-template-columns:1fr !important; }
   .section-header { align-items: flex-start; gap: 14px; flex-wrap: wrap; }
