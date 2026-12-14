@@ -421,7 +421,7 @@ fun SettingsScreenContent(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Licensed under the MIT License",
+                            text = "Hearth Private Source License — evaluation and inspection only",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )

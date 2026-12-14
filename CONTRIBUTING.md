@@ -8,8 +8,8 @@ Please treat all community members with respect, kindness, and professionalism.
 
 ## Getting Started
 
-1. **Fork the Repository**: Create your own fork of the Hearth repository on GitHub.
-2. **Clone Locally**:
+1. **Request access**: Forks, mirrors, and public copies are not permitted under the Hearth Private Source License. Contact the copyright holder for written contribution permission.
+2. **Clone Locally** (only after permission):
    ```bash
    git clone https://github.com/yashwanth4545/Hearth.git
    cd Hearth
@@ -47,6 +47,6 @@ This ensures no legacy layout XMLs remain and all naming policies are respected.
 ### 4. Submitting a Pull Request
 - Create a clear, descriptive feature branch: `feature/liquid-card-effect` or `fix/ktor-port-conflict`.
 - Ensure all unit tests pass: `./gradlew testDebugUnitTest`.
-- Push to your fork and open a Pull Request against the `main` branch using the provided PR template.
+- Do not push to a fork or mirror. Submit a Pull Request only from an authorized branch in the official repository.
 
 Thank you for helping give old Android phones a new home!
