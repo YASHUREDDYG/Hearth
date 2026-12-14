@@ -24,7 +24,7 @@
   <link rel="icon" type="image/svg+xml" href="./hearth-logo.svg">
 
   <!-- Site Stylesheet -->
-  <link rel="stylesheet" href="./site-styles.css?v=2">
+  <link rel="stylesheet" href="./site-styles.css?v=3">
 </head>
 <body>
 
@@ -77,92 +77,35 @@
           </div>
         </div>
 
-        <!-- Static inline SVG preview of the Hearth phone dashboard -->
-        <div class="mockup-wrapper">
-          <svg class="phone-mockup-svg" viewBox="0 0 340 680" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- Phone Outer Body -->
-            <rect x="10" y="10" width="320" height="660" rx="42" fill="#1F1E1D" stroke="#33312C" stroke-width="4"/>
-            <!-- Inner Screen -->
-            <rect x="22" y="22" width="296" height="636" rx="32" fill="#FAF9F5"/>
-            <!-- Dynamic Notch/Camera -->
-            <rect x="125" y="32" width="90" height="18" rx="9" fill="#1F1E1D"/>
-
-            <!-- App Header -->
-            <text x="42" y="78" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#1F1E1D">Hearth Home Server</text>
-            <circle cx="282" cy="74" r="5" fill="#5E8C6A"/>
-            <text x="238" y="78" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#5E8C6A">PREVIEW</text>
-
-            <!-- Bento Grid - Card 1: Device battery preview -->
-            <g transform="translate(40, 100)">
-              <rect width="260" height="120" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <text x="16" y="28" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">Battery status</text>
-              <text x="16" y="46" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Read from this phone</text>
-              <text x="16" y="80" font-family="Newsreader, serif" font-size="28" font-weight="700" fill="#C96442">--%</text>
-              <text x="16" y="98" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">Preview only</text>
-
-              <!-- Liquid SVG Gauge Container -->
-              <g transform="translate(124, 30)">
-                <rect width="120" height="70" rx="12" fill="#F9EBE6" clip-path="url(#battery-clip)"/>
-                <clipPath id="battery-clip">
-                  <rect width="120" height="70" rx="12"/>
-                </clipPath>
-                <!-- Animated Liquid Wave Path -->
-                <path id="battery-wave-path" fill="#C96442" opacity="0.85" d="M 0 70 L 120 70 Z"/>
-              </g>
-            </g>
-
-            <!-- Bento Grid - Card 2: Device temperature preview -->
-            <g transform="translate(40, 235)">
-              <rect width="122" height="135" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <text x="14" y="26" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1F1E1D">Temperature</text>
-              <text x="14" y="60" font-family="Newsreader, serif" font-size="24" font-weight="700" fill="#1F1E1D">--°C</text>
-              <text x="14" y="78" font-family="Inter, sans-serif" font-size="10" fill="#5E8C6A">Read from device</text>
-
-              <!-- Thermal Mini Liquid Wave -->
-              <g transform="translate(14, 90)">
-                <rect width="94" height="30" rx="6" fill="#FAF9F5" clip-path="url(#thermal-clip)"/>
-                <clipPath id="thermal-clip">
-                  <rect width="94" height="30" rx="6"/>
-                </clipPath>
-                <path id="thermal-wave-path" fill="#5E8C6A" opacity="0.75" d="M 0 30 L 94 30 Z"/>
-              </g>
-            </g>
-
-            <!-- Bento Grid - Card 3: Storage preview -->
-            <g transform="translate(178, 235)">
-              <rect width="122" height="135" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <text x="14" y="26" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1F1E1D">Storage</text>
-              <text x="14" y="60" font-family="Newsreader, serif" font-size="22" font-weight="700" fill="#1F1E1D">-- GB</text>
-              <text x="14" y="78" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Read from device</text>
-              <rect x="14" y="96" width="94" height="6" rx="3" fill="#E6E3D8"/>
-              <rect x="14" y="96" width="0" height="6" rx="3" fill="#C96442"/>
-              <text x="14" y="118" font-family="Inter, sans-serif" font-size="9" fill="#5E8C6A">Preview only</text>
-            </g>
-
-            <!-- Bento Grid - Card 4: Local dashboard status -->
-            <g transform="translate(40, 385)">
-              <rect width="260" height="90" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <circle cx="34" cy="45" r="18" fill="#F9EBE6"/>
-              <!-- Local status icon -->
-              <path d="M34 35 C29 35 27 39 27 44 L25 47 L43 47 L41 44 C41 39 39 35 34 35 Z M32 50 C32 51.1 32.9 52 34 52 C35.1 52 36 51.1 36 50 Z" fill="#C96442"/>
-              <text x="64" y="40" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">PIN login</text>
-              <text x="64" y="58" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Local dashboard access</text>
-            </g>
-
-            <!-- Bento Grid - Card 5: Hearth phone controls -->
-            <g transform="translate(40, 490)">
-              <rect width="260" height="120" rx="18" fill="#FFFFFF" stroke="#E6E3D8" stroke-width="1.5"/>
-              <text x="16" y="30" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F1E1D">Hearth controls</text>
-              <text x="16" y="48" font-family="Inter, sans-serif" font-size="10" fill="#6B675F">Use the phone app to manage the server</text>
-              <rect x="16" y="64" width="70" height="38" rx="8" fill="#FAF9F5" stroke="#E6E3D8"/>
-              <text x="24" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#C96442">Status</text>
-              <rect x="94" y="64" width="70" height="38" rx="8" fill="#FAF9F5" stroke="#E6E3D8"/>
-              <text x="102" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#5E8C6A">Tools</text>
-              <rect x="172" y="64" width="70" height="38" rx="8" fill="#FAF9F5" stroke="#E6E3D8"/>
-              <text x="180" y="87" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#D9A441">Settings</text>
-            </g>
-          </svg>
-        </div>
+        <aside class="demo-phone" aria-label="Hearth demo with fictional data">
+          <div class="demo-top"><strong><img src="./hearth-logo.svg" width="36" height="36" alt="">Hearth</strong><span>Sample data</span></div>
+          <div class="demo-server">
+            <div class="demo-row"><span>Local server</span><b role="status" id="demo-status">Running</b></div>
+            <h2>Campus Studio</h2>
+            <div class="demo-address" id="demo-address">192.0.2.24:8080</div>
+            <button type="button" id="demo-switch" hidden>Stop demo server</button>
+          </div>
+          <div class="demo-metrics">
+            <div>Battery<strong>84%</strong><div class="demo-track"><i></i></div></div>
+            <div>Temperature<strong>32°C</strong>
+              <svg aria-hidden="true" viewBox="0 0 110 22" fill="none">
+                <path d="M1 16L16 12L27 14L45 5L61 10L72 7L90 13L109 9V22H1Z" fill="#f9e4d5"/>
+                <path d="M1 16L16 12L27 14L45 5L61 10L72 7L90 13L109 9" stroke="#bd5838" stroke-width="2.5"/>
+              </svg>
+            </div>
+          </div>
+          <div class="demo-storage">
+            <div class="demo-row"><strong>Storage used</strong><span>48 of 128 GB</span></div>
+            <div class="demo-track"><i></i></div>
+          </div>
+          <div class="demo-db">
+            <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2">
+              <ellipse cx="16" cy="8" rx="11" ry="4"/><path d="M5 8v16a11 4 0 0 0 22 0V8M5 16a11 4 0 0 0 22 0"/>
+            </svg>
+            <div><strong>Hearth DB</strong><br>Festival scores · 12 records</div>
+          </div>
+          <small>Fictional preview · No device connected</small>
+        </aside>
       </div>
     </section>
 
@@ -456,6 +399,6 @@
   </footer>
 
   <!-- Site Script -->
-  <script src="./site-app.js"></script>
+  <script src="./site-app.js?v=3"></script>
 </body>
 </html>

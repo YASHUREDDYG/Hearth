@@ -1,9 +1,18 @@
 /**
- * Hearth Pages FAQ interactions
+ * Hearth Pages interactions
  */
 
 document.addEventListener('DOMContentLoaded', () => {
   initFaqAccordion();
+  const toggle = document.getElementById('demo-switch');
+  if (!toggle) return;
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    const stopped = toggle.closest('.demo-phone').classList.toggle('is-stopped');
+    document.getElementById('demo-status').textContent = stopped ? 'Stopped' : 'Running';
+    document.getElementById('demo-address').textContent = stopped ? 'Dashboard offline' : '192.0.2.24:8080';
+    toggle.textContent = stopped ? 'Start demo server' : 'Stop demo server';
+  });
 });
 
 /**
