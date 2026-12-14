@@ -66,7 +66,7 @@ The embedded dashboard uses plain HTTP on the local network. Use it only on a tr
 
 Project configs are created from Dashboard → Hearth REST Database. The secret key is returned only in the download response and only its SHA-256 hash is stored on the phone. Rotate or revoke keys from the same screen.
 
-The project database API now stamps `_rev` and `_updatedAt`, exposes `GET /api/db/_changes?since=<revision>`, and supports `where=field:value`, `sort=field` (prefix with `-` for descending), and bounded `limit` collection queries. A standalone client SDK is available at [`sdk/HearthDB.kt`](sdk/HearthDB.kt).
+The project database API now stamps `_rev` and `_updatedAt`, persists a bounded encrypted change log, exposes `GET /api/db/_changes?since=<revision>` and `GET /api/db/_changes/stream?since=<revision>` (SSE), and supports `where=field:value`, `sort=field` (prefix with `-` for descending), and bounded `limit` collection queries. Authenticated node sessions can submit higher-revision batches to `POST /api/db/_replicate`. A standalone client SDK is available at [`sdk/HearthDB.kt`](sdk/HearthDB.kt).
 
 ---
 
