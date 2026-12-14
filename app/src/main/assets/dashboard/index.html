@@ -79,7 +79,7 @@
           <li>
             <button class="nav-link" data-target="database">
               <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 3C7.58 3 4 4.79 4 7v10c0 2.21 3.58 4 8 4s8-1.79 8-4V7c0-2.21-3.58-4-8-4zm0 2c3.87 0 6 1.3 6 2s-2.13 2-6 2-6-1.3-6-2 2.13-2 6-2zm6 12c0 .7-2.13 2-6 2s-6-1.3-6-2v-2.17c1.37.74 3.53 1.17 6 1.17s4.63-.43 6-1.17V17zm0-5c0 .7-2.13 2-6 2s-6-1.3-6-2V9.83c1.37.74 3.53 1.17 6 1.17s4.63-.43 6-1.17V12z"/></svg>
-              <span>Hearth DB (Firebase Alt)</span>
+              <span>Hearth DB</span>
             </button>
           </li>
           <li>
@@ -201,54 +201,54 @@
         </div>
       </section>
 
-      <!-- SECTION 2: HEARTH REST DATABASE (FIREBASE ALT) -->
+      <!-- SECTION 2: HEARTH DATABASE -->
       <section id="database" class="view">
         <header class="section-header">
           <div>
-            <h2 class="section-title">Hearth REST Database (Firebase Alternative)</h2>
-            <p class="section-subtitle">Embedded JSON Document Store served over HTTP REST endpoints</p>
+            <h2 class="section-title">Hearth DB</h2>
+            <p class="section-subtitle">Private JSON collections stored on this phone and served through authenticated local endpoints.</p>
           </div>
           <button id="refresh-db-btn" class="button button-pill button-secondary">
             <span>Refresh DB</span>
           </button>
         </header>
 
-        <div style="display:grid; grid-template-columns: 1fr 2fr; gap:16px;">
-          <div style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
-            <h3 style="font-family:serif; margin-bottom:10px;">Collections</h3>
-            <div id="db-collections-list" style="display:flex; flex-direction:column; gap:8px;">
-              <span style="color:#706E6B;">Loading collections...</span>
+        <div class="db-workspace">
+          <div class="dashboard-card db-collections-card">
+            <div class="card-heading"><div><span class="eyebrow">Storage</span><h3>Collections</h3></div><span class="pill-badge" id="db-collection-count">0</span></div>
+            <div id="db-collections-list" class="db-collections-list">
+              <span class="empty-state">Loading collections…</span>
             </div>
           </div>
 
-          <div style="background:#FFFFFF; border:1px solid #E6E3D8; padding:16px; border-radius:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <h3 style="font-family:serif;" id="db-active-collection-title">Collection Documents</h3>
+          <div class="dashboard-card db-documents-card">
+            <div class="card-heading">
+              <div><span class="eyebrow">Documents</span><h3 id="db-active-collection-title">Select a collection</h3></div>
               <span class="pill-badge success" id="db-doc-count-badge">0 Docs</span>
             </div>
 
-            <div id="db-documents-list" style="max-height:280px; overflow-y:auto; margin-bottom:16px; display:flex; flex-direction:column; gap:8px;">
-              <span style="color:#706E6B;">Select a collection above</span>
+            <div id="db-documents-list" class="db-documents-list">
+              <span class="empty-state">Select a collection to inspect its documents.</span>
             </div>
 
-            <form id="db-insert-form" style="display:flex; flex-direction:column; gap:10px; border-top:1px solid #E6E3D8; padding-top:14px;">
-              <h4 style="font-size:14px; font-weight:bold; margin:0;">Insert Document</h4>
-              <input type="text" id="db-input-collection" placeholder="Collection Name (e.g. mydata)" style="padding:10px 12px; border-radius:8px; border:1px solid #E6E3D8;" required>
-              <textarea id="db-input-json" rows="3" placeholder='{"name": "Device Alpha", "status": "active"}' style="padding:10px 12px; border-radius:8px; border:1px solid #E6E3D8; font-family:monospace;" required></textarea>
-              <button type="submit" class="button button-pill button-primary">Insert Document</button>
+            <form id="db-insert-form" class="db-insert-form">
+              <div><span class="eyebrow">Write</span><h4>Add document</h4></div>
+              <input type="text" id="db-input-collection" placeholder="Collection name" required>
+              <textarea id="db-input-json" rows="4" placeholder='{"name":"Device Alpha","status":"active"}' required></textarea>
+              <div class="form-actions"><button type="submit" class="button button-pill button-primary">Add document</button><span id="db-feedback" class="inline-feedback" role="status"></span></div>
             </form>
           </div>
         </div>
 
-        <div style="margin-top:20px; background:#1E1E1E; border-radius:12px; padding:16px; color:#E0E0E0; font-family:monospace;">
-          <h4 style="color:#C96442; margin-top:0; margin-bottom:8px;">API Usage Code Snippet:</h4>
+        <div class="db-code-card">
+          <div class="card-heading"><div><span class="eyebrow">Developer access</span><h3>REST example</h3></div><span class="pill-badge">LAN only</span></div>
           <pre style="white-space:pre-wrap; margin:0;" id="db-snippet-text">// Fetch Collection
 fetch('http://192.168.x.x:8080/api/db/mydata', {
   headers: { 'X-Hearth-Auth': 'YOUR_SESSION_TOKEN' }
 }).then(res => res.json()).then(console.log);</pre>
         </div>
-        <div class="card project-console" style="margin-top:20px;">
-          <h3>Projects &amp; SDK config</h3>
+        <div class="dashboard-card project-console">
+          <div class="card-heading"><div><span class="eyebrow">Client access</span><h3>Projects &amp; SDK config</h3></div></div>
           <p class="section-subtitle">Create a namespaced project key for another app. The key is shown only in the downloaded config.</p>
           <form id="project-create-form" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;">
             <label>Project name<input id="project-name" pattern="[A-Za-z0-9_-]{1,40}" required></label>
@@ -291,30 +291,21 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
             <p class="section-subtitle">Choose a model below. Downloads are stored on the server phone in HEARTH/AI.</p>
           </div>
         </header>
-        <div class="ai-mode-banner" role="status">
+        <div class="ai-mode-banner dashboard-card" role="status">
           <span class="ai-mode-icon">✦</span>
           <div><strong>Local-first AI</strong><p>Models are stored in <code>HEARTH/AI</code>. Network AI is opt-in and never enabled by default.</p></div>
           <span id="network-ai-status" class="pill-badge">Local AI mode</span>
         </div>
-        <div id="ai-models" aria-live="polite"></div>
-        <p id="ai-download-status"></p>
-        <form id="local-chat-form">
-          <p>Service commands: /status, /service-status, /start-server, /stop-server, /start-ssh, /start-alpine, /start-tunnel, /backup, and /stop-site. Hearth reports an action only after the local manager confirms it; unavailable runtimes stay unavailable.</p>
-          <label for="local-prompt">Message</label>
-          <textarea id="local-prompt" required maxlength="2000" rows="3"></textarea>
-          <button type="submit">Send</button>
-        </form>
-        <p id="local-answer" aria-live="polite"></p>
-        <form id="network-ai-form">
-          <p>Optional network AI: configure an OpenAI-compatible endpoint. Hearth can also fetch current web context before answering.</p>
-          <label><input id="network-ai-enabled" type="checkbox"> Enable network AI</label>
-          <label><input id="internet-knowledge-enabled" type="checkbox" checked> Use current web knowledge for every model</label>
-          <input id="network-ai-endpoint" type="url" placeholder="https://provider.example" autocomplete="off">
-          <input id="network-ai-model" type="text" placeholder="Model name" maxlength="128" autocomplete="off">
-          <input id="network-ai-key" type="password" placeholder="API key (stored locally)" autocomplete="off">
-          <button type="submit">Save network AI settings</button>
-          <span id="network-ai-save-status" aria-live="polite"></span>
-        </form>
+        <div class="ai-layout">
+          <div class="dashboard-card ai-model-card"><div class="card-heading"><div><span class="eyebrow">On-device models</span><h3>Choose a model</h3></div><span class="pill-badge">HEARTH/AI</span></div><div id="ai-models" aria-live="polite"></div><p id="ai-download-status" class="inline-feedback"></p></div>
+          <div class="dashboard-card ai-chat-card">
+            <div class="card-heading"><div><span class="eyebrow">Assistant</span><h3>Ask Hearth</h3></div><span class="pill-badge success">Authenticated</span></div>
+            <p class="helper-copy">Ask about device status, database projects, or confirmed Hearth actions. Commands are allow-listed and never silently claim success.</p>
+            <form id="local-chat-form"><label for="local-prompt">Message</label><textarea id="local-prompt" required maxlength="2000" rows="4" placeholder="Try: show database projects"></textarea><div class="form-actions"><button type="submit" class="button button-pill button-primary">Send message</button><span id="local-answer-status" class="inline-feedback" role="status"></span></div></form>
+            <div id="local-answer" class="ai-answer" aria-live="polite"><span class="empty-state">Your answer will appear here.</span></div>
+          </div>
+          <form id="network-ai-form" class="dashboard-card ai-network-card"><div class="card-heading"><div><span class="eyebrow">Optional connection</span><h3>Network AI</h3></div><span id="network-ai-status" class="pill-badge">Local AI mode</span></div><p class="helper-copy">Enable only when you want prompts sent to your configured OpenAI-compatible endpoint.</p><label class="toggle-row"><input id="network-ai-enabled" type="checkbox"> <span>Enable network AI</span></label><label class="toggle-row"><input id="internet-knowledge-enabled" type="checkbox" checked> <span>Use current web context</span></label><div class="input-grid"><input id="network-ai-endpoint" type="url" placeholder="https://provider.example" autocomplete="off"><input id="network-ai-model" type="text" placeholder="Model name" maxlength="128" autocomplete="off"><input id="network-ai-key" type="password" placeholder="API key (stored locally)" autocomplete="off"></div><div class="form-actions"><button type="submit" class="button button-pill button-secondary">Save settings</button><span id="network-ai-save-status" class="inline-feedback" role="status"></span></div></form>
+        </div>
       </section>
 
       <!-- SECTION 5: ROUTINES -->

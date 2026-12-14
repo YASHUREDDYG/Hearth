@@ -72,7 +72,8 @@
         const name = document.createElement('strong');
         name.textContent = model.name;
         const meta = document.createElement('span');
-        meta.textContent = `${model.sizeMb} MB${model.installed ? ' · Installed on phone' : ' · Available to download'}`;
+        const sizeMb = model.bytes ? Math.round(model.bytes / 1024 / 1024) : '—';
+        meta.textContent = `${sizeMb} MB${model.installed ? ' · Installed on phone' : ' · Available to download'}`;
         details.append(name, meta);
         row.append(details);
         for (const action of ['select', 'download']) {
@@ -95,7 +96,10 @@
       }
       document.getElementById('ai-download-status').textContent = data.error ||
         (data.downloading ? 'Downloading ' + data.downloading + ' to phone: ' + Math.round((data.progress || 0) * 100) + '%' : 'Phone folder: ' + data.folder);
-    } catch { /* Next poll retries after a connection interruption. */ }
+    } catch (error) {
+      const status = document.getElementById('ai-download-status');
+      if (status) status.textContent = 'Could not load model status. Check that the Hearth server is running.';
+    }
   }
   setInterval(() => { if (state.activeView === 'ai') refreshModels(); }, 2000);
   async function refreshNetworkAi() {
@@ -162,7 +166,11 @@
       const result = await response.json();
       answer.textContent = result.answer || result.error || 'Request failed.';
     } catch { answer.textContent = 'Could not connect to Hearth.'; }
-    finally { button.disabled = false; }
+    finally {
+      button.disabled = false;
+      const answerStatus = document.getElementById('local-answer-status');
+      if (answerStatus) answerStatus.textContent = answer.textContent ? 'Updated just now' : '';
+    }
   });
 
   // --------------------------------------------------------------------------
@@ -372,7 +380,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 7. HEARTH REST DATABASE (FIREBASE ALT) FETCH & CRUD (/api/db/*)
+  // 7. HEARTH DATABASE FETCH & CRUD (/api/db/*)
   // --------------------------------------------------------------------------
   const dbCollectionsList = document.getElementById('db-collections-list');
   const dbDocumentsList = document.getElementById('db-documents-list');
@@ -391,6 +399,8 @@
 
       const data = await res.json();
       const collections = data.collections || [];
+      const collectionCount = document.getElementById('db-collection-count');
+      if (collectionCount) collectionCount.textContent = String(collections.length);
 
       if (dbCollectionsList) {
         dbCollectionsList.innerHTML = '';
@@ -420,6 +430,8 @@
 
       fetchDbDocuments(state.activeCollection);
     } catch (e) {
+      const feedback = document.getElementById('db-feedback');
+      if (feedback) feedback.textContent = 'Could not load collections.';
       console.error('[Hearth DB] Error fetching collections:', e);
     }
   }
@@ -518,11 +530,16 @@
       if (res.ok) {
         state.activeCollection = col;
         dbInputJson.value = '';
+        const feedback = document.getElementById('db-feedback');
+        if (feedback) feedback.textContent = 'Document added.';
         fetchDbCollections();
       } else {
-        alert('Failed to insert document.');
+        const feedback = document.getElementById('db-feedback');
+        if (feedback) feedback.textContent = 'Could not add document.';
       }
     } catch (err) {
+      const feedback = document.getElementById('db-feedback');
+      if (feedback) feedback.textContent = 'Database request failed.';
       console.error('[Hearth DB] Insert document error:', err);
     }
   });
