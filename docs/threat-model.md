@@ -22,6 +22,7 @@ The Android app can start a local HTTP server that is reachable on the phone's n
 - Diagnostic input is parsed against a command and argument allowlist. Root mode does not bypass that allowlist. The unprivileged path launches commands without a shell.
 - Database collection and document path segments are validated. Snapshot restore validates archive paths before replacing the local database directory.
 - Project keys are stored only as SHA-256 hashes. A project-key request is limited to `/api/project/me` and collections prefixed by that project's namespace; it cannot access status, terminal, AI, website, snapshots, or project management.
+- Change events are bounded in memory and are intended for local-LAN clients; they are not a durable replication log. The transport remains plain HTTP and must not be exposed publicly.
 - Dashboard content derived from stored documents is inserted as text rather than executable HTML.
 
 ## Limitations
