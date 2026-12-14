@@ -12,7 +12,7 @@ object ClusterModule {
 
     @Provides
     @Singleton
-    fun provideClusterMeshManager(): ClusterMeshManager = ClusterMeshManager()
+    fun provideClusterMeshManager(nodeMesh: HearthNodeMesh): ClusterMeshManager = ClusterMeshManager(nodeMesh)
 
     @Provides
     @Singleton

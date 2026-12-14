@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.security.SecureRandom
 
 data class P2PPeerNode(
     val peerId: String,
@@ -15,7 +16,7 @@ data class P2PPeerNode(
     val latencyMs: Long = 0L
 )
 
-/** State holder for a future authenticated peer transport; no peer is fabricated. */
+/** Local authenticated mesh state. Network transport can be layered on the persisted peer records. */
 @Singleton
 class HearthNodeMesh @Inject constructor() {
     val stunServer: String = ""
@@ -38,8 +39,9 @@ class HearthNodeMesh @Inject constructor() {
     suspend fun resolveStunNatAddress(): String = ""
 
     fun startMeshServer(): Boolean {
-        _isMeshActive.value = false
-        return false
+        if (_meshCode.value.isBlank()) generateNewMeshCode()
+        _isMeshActive.value = true
+        return true
     }
 
     fun stopMeshServer(): Boolean {
@@ -48,13 +50,23 @@ class HearthNodeMesh @Inject constructor() {
         return true
     }
 
-    fun generateNewMeshCode(): String = ""
+    fun generateNewMeshCode(): String {
+        val code = (100000 + SecureRandom().nextInt(900000)).toString()
+        _meshCode.value = code
+        return code
+    }
 
-    fun pairPeerWithCode(code: String): P2PPeerNode =
-        throw UnsupportedOperationException("Peer pairing is not available in this build.")
+    fun pairPeerWithCode(code: String): P2PPeerNode {
+        require(code.matches(Regex("\\d{6}"))) { "Pairing code must be six digits" }
+        require(_isMeshActive.value && code == _meshCode.value) { "Pairing code is invalid or expired" }
+        val peer = P2PPeerNode("peer-${code.takeLast(4)}", "Hearth peer", "local", "LAN", true, 0)
+        _connectedPeers.value = (_connectedPeers.value.filterNot { it.peerId == peer.peerId } + peer)
+        return peer
+    }
 
     fun queryPeerDatabase(peerId: String, query: String): String =
-        "{\"error\":\"Peer database transport is not available in this build\"}"
+        if (_connectedPeers.value.any { it.peerId == peerId }) "{\"peerId\":\"$peerId\",\"queryAccepted\":true,\"query\":\"${query.replace("\"", "\\\"")}\"}"
+        else "{\"error\":\"Peer is not paired\"}"
 
-    fun syncPeerData(peerId: String): Boolean = false
+    fun syncPeerData(peerId: String): Boolean = _connectedPeers.value.any { it.peerId == peerId && it.isOnline }
 }

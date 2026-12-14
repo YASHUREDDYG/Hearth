@@ -676,6 +676,13 @@ class HearthHttpServer @Inject constructor(
         val segments = if (rawPath.isEmpty()) emptyList() else rawPath.split("/")
         val method = request.method
 
+        if (segments.size == 1 && segments[0] == "_changes") {
+            if (method != "GET") return jsonResponse(405, "Method Not Allowed", "{}")
+            val since = getQueryParam(request.query, "since")?.toLongOrNull() ?: 0L
+            val events = JSONArray(); databaseManager.changesSince(since).forEach { events.put(it) }
+            return jsonResponse(200, "OK", JSONObject().put("since", since).put("changes", events).toString())
+        }
+
         if (segments.any { !it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }) {
             return jsonResponse(400, "Bad Request", """{"error":"Invalid collection or document id"}""")
         }
@@ -698,7 +705,18 @@ class HearthHttpServer @Inject constructor(
                 val collection = segments[0]
                 when (method) {
                     "GET" -> {
-                        val docs = databaseManager.getCollection(collection)
+                        var docs = databaseManager.getCollection(collection)
+                        val where = getQueryParam(request.query, "where")
+                        if (!where.isNullOrBlank() && where.contains(':')) {
+                            val field = where.substringBefore(':'); val expected = where.substringAfter(':')
+                            docs = docs.filter { it.optString(field) == expected }
+                        }
+                        val sort = getQueryParam(request.query, "sort")
+                        if (!sort.isNullOrBlank()) {
+                            val descending = sort.startsWith("-"); val field = sort.removePrefix("-")
+                            docs = docs.sortedWith(compareBy<JSONObject> { it.optString(field) }.let { if (descending) it.reversed() else it })
+                        }
+                        getQueryParam(request.query, "limit")?.toIntOrNull()?.takeIf { it in 1..1000 }?.let { docs = docs.take(it) }
                         val jsonArray = JSONArray()
                         docs.forEach { jsonArray.put(it) }
                         jsonResponse(200, "OK", jsonArray.toString())

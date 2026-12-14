@@ -5,6 +5,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -12,6 +13,8 @@ import javax.inject.Singleton
 class HearthDatabaseManager @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    private val revision = AtomicLong(0)
+    private val changes = ArrayDeque<JSONObject>()
     private val dbDir: File
         get() = File(context.filesDir, "hearth_db").apply {
             if (!exists() && !mkdirs()) throw IllegalStateException("Could not create database directory")
@@ -29,7 +32,9 @@ class HearthDatabaseManager @Inject constructor(
         require(!File(colDir, "$id.json").exists()) { "Document id already exists" }
         document.remove("_id")
         document.put("id", id)
+        stamp(document)
         writeAtomically(File(colDir, "$id.json"), document.toString())
+        recordChange(collection, document)
         return id
     }
 
@@ -56,14 +61,33 @@ class HearthDatabaseManager @Inject constructor(
         val document = JSONObject(documentJson)
         document.remove("_id")
         document.put("id", id)
+        stamp(document)
         writeAtomically(file, document.toString())
+        recordChange(collection, document)
         return true
     }
 
     @Synchronized
     fun deleteDocument(collection: String, id: String): Boolean {
         val file = documentFile(collection, id)
-        return file.exists() && file.isFile && file.delete()
+        if (!file.exists() || !file.isFile) return false
+        val tombstone = JSONObject().put("id", id).put("_deleted", true)
+        stamp(tombstone)
+        val deleted = file.delete()
+        if (deleted) recordChange(collection, tombstone)
+        return deleted
+    }
+
+    @Synchronized
+    fun changesSince(since: Long): List<JSONObject> = changes.filter { it.optLong("_rev", 0) > since }.map { JSONObject(it.toString()) }
+
+    private fun stamp(document: JSONObject) {
+        document.put("_rev", revision.incrementAndGet()).put("_updatedAt", System.currentTimeMillis())
+    }
+
+    private fun recordChange(collection: String, document: JSONObject) {
+        changes.addLast(JSONObject().put("collection", collection).put("document", JSONObject(document.toString())).put("_rev", document.optLong("_rev")))
+        while (changes.size > 2000) changes.removeFirst()
     }
 
     @Synchronized
