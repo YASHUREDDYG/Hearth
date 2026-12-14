@@ -247,6 +247,18 @@ fetch('http://192.168.x.x:8080/api/db/mydata', {
   headers: { 'X-Hearth-Auth': 'YOUR_SESSION_TOKEN' }
 }).then(res => res.json()).then(console.log);</pre>
         </div>
+        <div class="card project-console" style="margin-top:20px;">
+          <h3>Projects &amp; SDK config</h3>
+          <p class="section-subtitle">Create a namespaced project key for another app. The key is shown only in the downloaded config.</p>
+          <form id="project-create-form" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;">
+            <label>Project name<input id="project-name" pattern="[A-Za-z0-9_-]{1,40}" required></label>
+            <label>Namespace<input id="project-namespace" pattern="[A-Za-z0-9_-]{1,40}" required></label>
+            <label>Collections<input id="project-collections" value="data" placeholder="notes,users"></label>
+            <button class="button button-pill button-primary" type="submit">Create &amp; download config</button>
+          </form>
+          <p id="project-error" class="hidden" role="alert"></p>
+          <div id="project-list" style="margin-top:14px;display:grid;gap:8px;"></div>
+        </div>
       </section>
 
       <!-- SECTION 3: SPACES -->

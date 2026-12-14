@@ -636,10 +636,44 @@ fetch('http://${state.deviceIp}:${state.port}/api/db/${col}', {
   // --------------------------------------------------------------------------
   // 10. INITIALIZATION & REFRESH LOOPS
   // --------------------------------------------------------------------------
+  function downloadProjectConfig(text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'hearth-config.json' });
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  }
+
+  async function refreshProjects() {
+    const list = document.getElementById('project-list');
+    if (!list) return;
+    const response = await secureFetch('/api/projects');
+    if (!response?.ok) return;
+    const projects = await response.json(); list.textContent = '';
+    projects.forEach((project) => {
+      const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;align-items:center;justify-content:space-between';
+      const label = document.createElement('span'); label.textContent = `${project.name} · ${project.namespace}`;
+      const rotate = document.createElement('button'); rotate.className = 'button button-pill button-secondary'; rotate.textContent = 'Download new key';
+      rotate.onclick = async () => { const r = await secureFetch(`/api/projects/${encodeURIComponent(project.id)}/rotate`, { method: 'POST' }); if (r?.ok) downloadProjectConfig(await r.text()); };
+      const remove = document.createElement('button'); remove.className = 'button button-pill button-secondary'; remove.textContent = 'Revoke';
+      remove.onclick = async () => { if (confirm('Revoke this project key?')) { await secureFetch(`/api/projects/${encodeURIComponent(project.id)}`, { method: 'DELETE' }); refreshProjects(); } };
+      row.append(label, rotate, remove); list.appendChild(row);
+    });
+  }
+
+  const projectForm = document.getElementById('project-create-form');
+  projectForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const error = document.getElementById('project-error'); error?.classList.add('hidden');
+    const body = { name: document.getElementById('project-name').value.trim(), namespace: document.getElementById('project-namespace').value.trim(), collections: document.getElementById('project-collections').value.split(',').map((v) => v.trim()).filter(Boolean) };
+    const response = await secureFetch('/api/projects', { method: 'POST', body: JSON.stringify(body) });
+    if (response?.ok) { downloadProjectConfig(await response.text()); projectForm.reset(); refreshProjects(); }
+    else if (error) { error.textContent = 'Could not create project'; error.classList.remove('hidden'); }
+  });
+
   function loadDashboardData() {
     fetchStatus();
     fetchDbCollections();
     fetchSpaces();
+    refreshProjects();
   }
 
   document.getElementById('refresh-telemetry-btn')?.addEventListener('click', fetchStatus);

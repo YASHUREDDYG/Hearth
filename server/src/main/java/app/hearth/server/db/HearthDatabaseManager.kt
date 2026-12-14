@@ -75,6 +75,14 @@ class HearthDatabaseManager @Inject constructor(
     }
 
     @Synchronized
+    fun ensureCollection(collection: String) {
+        val directory = collectionDirectory(collection)
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IllegalStateException("Could not create collection")
+        }
+    }
+
+    @Synchronized
     fun getTotalDocumentCount(): Int = getCollections().sumOf { collection ->
         val dir = collectionDirectory(collection)
         dir.listFiles { file -> file.isFile && file.extension == "json" }?.size ?: 0

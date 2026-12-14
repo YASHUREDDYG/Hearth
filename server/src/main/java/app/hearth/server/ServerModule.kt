@@ -19,6 +19,7 @@ import app.hearth.server.manager.WebDeployManager
 import app.hearth.server.notifier.HealthAlertNotifier
 import app.hearth.server.repository.TemplateDeploymentRepository
 import app.hearth.server.shell.RealShellEngine
+import app.hearth.server.projects.HearthProjectManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -118,8 +119,9 @@ object ServerModule {
         privilegeManager: PrivilegeManager,
         sshServer: SshSftpServerManager,
         alpine: ProotAlpineManager,
-        tunnels: TunnelManager
+        tunnels: TunnelManager,
+        projects: HearthProjectManager
     ): HearthHttpServer = HearthHttpServer(
-        context, telemetryManager, shellEngine, databaseManager, ai, site, snapshots, privilegeManager, sshServer, alpine, tunnels
+        context, telemetryManager, shellEngine, databaseManager, ai, site, snapshots, privilegeManager, sshServer, alpine, tunnels, projects
     )
 }

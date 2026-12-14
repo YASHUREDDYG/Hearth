@@ -8,6 +8,7 @@ The Android app can start a local HTTP server that is reachable on the phone's n
 
 - The temporary six-digit dashboard PIN and its associated session token.
 - Hearth's app-private JSON database and local snapshot archives.
+- Project keys and project metadata stored under `files/hearth_projects/`.
 - Android device information returned by the authenticated status endpoint.
 - The limited Android diagnostic command interface.
 
@@ -20,6 +21,7 @@ The Android app can start a local HTTP server that is reachable on the phone's n
 - HTTP responses include a restrictive Content Security Policy, `X-Content-Type-Options`, `X-Frame-Options`, and a no-referrer policy.
 - Diagnostic input is parsed against a command and argument allowlist. Root mode does not bypass that allowlist. The unprivileged path launches commands without a shell.
 - Database collection and document path segments are validated. Snapshot restore validates archive paths before replacing the local database directory.
+- Project keys are stored only as SHA-256 hashes. A project-key request is limited to `/api/project/me` and collections prefixed by that project's namespace; it cannot access status, terminal, AI, website, snapshots, or project management.
 - Dashboard content derived from stored documents is inserted as text rather than executable HTML.
 
 ## Limitations

@@ -4,6 +4,8 @@ import android.content.Context
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.db.HearthDatabaseManager
 import app.hearth.server.shell.RealShellEngine
+import app.hearth.server.projects.HearthProject
+import app.hearth.server.projects.HearthProjectManager
 import app.hearth.core.privilege.PrivilegeManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +38,8 @@ class HearthHttpServer @Inject constructor(
     private val privilegeManager: PrivilegeManager = PrivilegeManager(context, app.hearth.core.root.RootShellManager()),
     private val sshServer: app.hearth.server.manager.SshSftpServerManager? = null,
     private val alpine: app.hearth.server.manager.ProotAlpineManager? = null,
-    private val tunnels: app.hearth.server.manager.TunnelManager? = null
+    private val tunnels: app.hearth.server.manager.TunnelManager? = null,
+    private val projects: HearthProjectManager? = null
 ) {
     private val site by lazy { siteHost ?: app.hearth.server.manager.FolderSite(context) }
 
@@ -339,6 +342,11 @@ class HearthHttpServer @Inject constructor(
             return handleLogin(request)
         }
 
+        val suppliedKey = request.headers["x-hearth-key"]?.trim().orEmpty()
+        val project = if (suppliedKey.isNotBlank()) projects?.authenticate(suppliedKey) else null
+        if (project != null) return handleProjectRequest(request, project)
+        if (suppliedKey.isNotBlank()) recordFailedLogin(request.remoteAddress)
+
         val authHeader = request.headers["x-hearth-auth"] ?: request.headers["authorization"]
         val authHeaderClean = authHeader?.removePrefix("Bearer ")?.trim()
         // The PIN is only accepted by /api/login. Keep it out of URLs and API headers.
@@ -350,6 +358,10 @@ class HearthHttpServer @Inject constructor(
             val json = """{"error": "Unauthorized", "message": "Missing or invalid X-Hearth-Auth session token"}"""
             return jsonResponse(401, "Unauthorized", json)
         }
+
+        if (path == "/api/projects" || path == "/api/projects/") return handleProjects(request)
+        if (path.startsWith("/api/projects/") && path.endsWith("/rotate")) return handleProjectRotate(request)
+        if (path.startsWith("/api/projects/")) return handleProjectDelete(request)
 
         return when {
             path == "/api/status" || path == "/api/status/" -> handleStatus(request)
@@ -367,6 +379,61 @@ class HearthHttpServer @Inject constructor(
             path.startsWith("/api/db") -> handleDb(request)
             else -> jsonResponse(404, "Not Found", """{"error":"Endpoint not found"}""")
         }
+    }
+
+    private fun handleProjectRequest(request: HttpRequest, project: HearthProject): HttpResponse {
+        val manager = projects ?: return jsonResponse(503, "Unavailable", """{"error":"Project database unavailable"}""")
+        val path = request.path
+        if (path == "/api/project/me" || path == "/api/project/me/") {
+            return if (request.method == "GET") jsonResponse(200, "OK", JSONObject()
+                .put("id", project.id).put("name", project.name).put("namespace", project.namespace).toString())
+            else jsonResponse(405, "Method Not Allowed", "{}")
+        }
+        if (!path.startsWith("/api/db")) return jsonResponse(403, "Forbidden", """{"error":"Project key is limited to its database"}""")
+        val raw = path.removePrefix("/api/db").removePrefix("/")
+        val segments = if (raw.isBlank()) emptyList() else raw.split("/")
+        if (segments.any { !it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }) return jsonResponse(400, "Bad Request", """{"error":"Invalid collection or document id"}""")
+        if (segments.isNotEmpty() && !manager.isCollectionAllowed(project, segments.first())) return jsonResponse(403, "Forbidden", """{"error":"Collection is outside this project namespace"}""")
+        if (segments.isEmpty() && request.method == "GET") {
+            val allowed = databaseManager.getCollections().filter { manager.isCollectionAllowed(project, it) }
+            return jsonResponse(200, "OK", JSONObject().put("collections", JSONArray(allowed))
+                .put("totalDocuments", allowed.sumOf { databaseManager.getCollection(it).size }).toString())
+        }
+        return handleDb(request)
+    }
+
+    private fun handleProjects(request: HttpRequest): HttpResponse {
+        val manager = projects ?: return jsonResponse(503, "Unavailable", """{"error":"Project database unavailable"}""")
+        return try {
+            when (request.method) {
+                "GET" -> jsonResponse(200, "OK", JSONArray(manager.list().map { JSONObject()
+                    .put("id", it.id).put("name", it.name).put("namespace", it.namespace).put("createdAt", it.createdAt) }).toString())
+                "POST" -> {
+                    if (!request.hasJsonContentType()) return jsonResponse(415, "Unsupported Media Type", "{}")
+                    val body = JSONObject(request.body)
+                    val created = manager.create(body.getString("name").trim(), body.getString("namespace").trim(),
+                        body.optJSONArray("collections")?.let { a -> (0 until a.length()).map { i -> a.getString(i).trim() } } ?: emptyList())
+                    jsonResponse(201, "Created", created.configJson)
+                }
+                else -> jsonResponse(405, "Method Not Allowed", "{}")
+            }
+        } catch (e: Exception) { jsonResponse(400, "Bad Request", JSONObject().put("error", e.message ?: "Invalid project").toString()) }
+    }
+
+    private fun handleProjectRotate(request: HttpRequest): HttpResponse {
+        if (request.method != "POST") return jsonResponse(405, "Method Not Allowed", "{}")
+        val manager = projects ?: return jsonResponse(503, "Unavailable", "{}")
+        val id = request.path.removePrefix("/api/projects/").removeSuffix("/rotate").trimEnd('/')
+        return runCatching { jsonResponse(200, "OK", manager.rotateKey(id).configJson) }
+            .getOrElse { jsonResponse(404, "Not Found", JSONObject().put("error", it.message ?: "Project not found").toString()) }
+    }
+
+    private fun handleProjectDelete(request: HttpRequest): HttpResponse {
+        if (request.method != "DELETE") return jsonResponse(405, "Method Not Allowed", "{}")
+        val manager = projects ?: return jsonResponse(503, "Unavailable", "{}")
+        val id = request.path.removePrefix("/api/projects/").trimEnd('/')
+        return if (manager.delete(id)) jsonResponse(200, "OK", """{"success":true}""")
+        else jsonResponse(404, "Not Found", """{"error":"Project not found"}""")
     }
 
     private fun handleLogin(request: HttpRequest): HttpResponse {

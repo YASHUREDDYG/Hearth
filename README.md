@@ -59,9 +59,12 @@ graph TD
 - **PIN-protected REST API**: The dashboard signs in with the session PIN shown in the app. API requests require the resulting session token.
 - **Diagnostic shell**: Run allowlisted read-only commands. Root mode requires a root grant and keeps the same command restrictions.
 - **Local data store**: Browse and edit Hearth database collections from the dashboard.
+- **HearthDB projects**: Create a namespaced project, download a `hearth-config.json`, and use its scoped project key from another app. Project keys can access only that project's database collections.
 - **Local snapshots**: Back up and restore the app's local JSON database from the Android Vault.
 
 The embedded dashboard uses plain HTTP on the local network. Use it only on a trusted network and do not expose its port to the public internet. The current build does not bundle service runtimes for media, Linux/Alpine, SSH/SFTP, public tunnels, cluster task offload, model inference, or webhook deployment. External alert delivery and scheduled/cloud backups are also unavailable. The app reports those capabilities as unavailable instead of claiming a successful start.
+
+Project configs are created from Dashboard → Hearth REST Database. The secret key is returned only in the download response and only its SHA-256 hash is stored on the phone. Rotate or revoke keys from the same screen.
 
 ---
 
