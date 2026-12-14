@@ -212,7 +212,7 @@ class HearthHttpServer @Inject constructor(
 
     private fun handleClientSocket(socket: Socket) {
         try {
-            socket.soTimeout = 10000
+            socket.soTimeout = 70000
             val input = socket.getInputStream()
             val output = socket.getOutputStream()
 
@@ -243,7 +243,8 @@ class HearthHttpServer @Inject constructor(
         val statusCode: Int,
         val statusText: String,
         val contentType: String,
-        val bodyBytes: ByteArray
+        val bodyBytes: ByteArray,
+        val streamWriter: ((OutputStream) -> Unit)? = null
     )
 
     private fun HttpRequest.hasJsonContentType(): Boolean =
@@ -378,6 +379,7 @@ class HearthHttpServer @Inject constructor(
                 .put("object", "list").put("data", JSONArray().apply {
                     if (ai.activeModel.value.isDownloaded) put(JSONObject().put("id", ai.activeModel.value.id).put("object", "model").put("owned_by", "local"))
                 }).toString())
+            path == "/api/db/_replicate" && request.method == "POST" -> handleReplication(request)
             path.startsWith("/api/db") -> handleDb(request)
             else -> jsonResponse(404, "Not Found", """{"error":"Endpoint not found"}""")
         }
@@ -394,6 +396,8 @@ class HearthHttpServer @Inject constructor(
         if (!path.startsWith("/api/db")) return jsonResponse(403, "Forbidden", """{"error":"Project key is limited to its database"}""")
         val raw = path.removePrefix("/api/db").removePrefix("/")
         val segments = if (raw.isBlank()) emptyList() else raw.split("/")
+        if (segments.size == 1 && segments[0] == "_changes" && request.method == "GET") return sseResponse(request, project.namespace)
+        if (segments.size == 2 && segments[0] == "_changes" && segments[1] == "stream" && request.method == "GET") return sseResponse(request, project.namespace)
         if (segments.any { !it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }) return jsonResponse(400, "Bad Request", """{"error":"Invalid collection or document id"}""")
         if (segments.isNotEmpty() && !manager.isCollectionAllowed(project, segments.first())) return jsonResponse(403, "Forbidden", """{"error":"Collection is outside this project namespace"}""")
         if (segments.isEmpty() && request.method == "GET") {
@@ -436,6 +440,15 @@ class HearthHttpServer @Inject constructor(
         val id = request.path.removePrefix("/api/projects/").trimEnd('/')
         return if (manager.delete(id)) jsonResponse(200, "OK", """{"success":true}""")
         else jsonResponse(404, "Not Found", """{"error":"Project not found"}""")
+    }
+
+    private fun handleReplication(request: HttpRequest): HttpResponse {
+        if (!request.hasJsonContentType()) return jsonResponse(415, "Unsupported Media Type", "{}")
+        return runCatching {
+            val body = JSONObject(request.body)
+            val events = body.optJSONArray("changes") ?: JSONArray()
+            jsonResponse(200, "OK", JSONObject().put("applied", databaseManager.applyReplicatedChanges(events)).toString())
+        }.getOrElse { jsonResponse(400, "Bad Request", JSONObject().put("error", it.message ?: "Invalid change batch").toString()) }
     }
 
     private fun handleLogin(request: HttpRequest): HttpResponse {
@@ -684,6 +697,10 @@ class HearthHttpServer @Inject constructor(
             val events = JSONArray(); databaseManager.changesSince(since).forEach { events.put(it) }
             return jsonResponse(200, "OK", JSONObject().put("since", since).put("changes", events).toString())
         }
+        if (segments.size == 2 && segments[0] == "_changes" && segments[1] == "stream") {
+            if (method != "GET") return jsonResponse(405, "Method Not Allowed", "{}")
+            return sseResponse(request, null)
+        }
 
         if (segments.any { !it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }) {
             return jsonResponse(400, "Bad Request", """{"error":"Invalid collection or document id"}""")
@@ -794,6 +811,27 @@ class HearthHttpServer @Inject constructor(
         }
     }
 
+    private fun sseResponse(request: HttpRequest, namespace: String?): HttpResponse {
+        val since = getQueryParam(request.query, "since")?.toLongOrNull() ?: 0L
+        return HttpResponse(200, "OK", "text/event-stream; charset=utf-8", ByteArray(0)) { output ->
+            var cursor = since
+            val deadline = System.currentTimeMillis() + 60_000L
+            try {
+                output.write(": hearth-change-stream\n\n".toByteArray(Charsets.UTF_8)); output.flush()
+                while (System.currentTimeMillis() < deadline) {
+                    val events = databaseManager.changesSince(cursor).filter { namespace == null || it.optString("collection").startsWith("${namespace}__") }
+                    events.forEach { event ->
+                        cursor = maxOf(cursor, event.optLong("_rev", cursor))
+                        output.write("data: ${event}\n\n".toByteArray(Charsets.UTF_8))
+                    }
+                    if (events.isEmpty()) output.write(": heartbeat\n\n".toByteArray(Charsets.UTF_8))
+                    output.flush()
+                    Thread.sleep(1000L)
+                }
+            } catch (_: Exception) { /* client disconnected */ }
+        }
+    }
+
     private fun handleStaticAssetRequest(request: HttpRequest): HttpResponse {
         if (request.method != "GET" && request.method != "HEAD") {
             return jsonResponse(405, "Method Not Allowed", """{"error":"Method Not Allowed"}""")
@@ -877,15 +915,18 @@ class HearthHttpServer @Inject constructor(
         sb.append("X-Frame-Options: DENY\r\n")
         sb.append("Referrer-Policy: no-referrer\r\n")
         sb.append("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'\r\n")
-        sb.append("Connection: close\r\n")
+        sb.append(if (response.streamWriter == null) "Connection: close\r\n" else "Connection: keep-alive\r\n")
         if (response.contentType.isNotEmpty()) {
             sb.append("Content-Type: ").append(response.contentType).append("\r\n")
         }
-        sb.append("Content-Length: ").append(response.bodyBytes.size).append("\r\n")
+        if (response.streamWriter == null) sb.append("Content-Length: ").append(response.bodyBytes.size).append("\r\n")
+        else sb.append("Cache-Control: no-cache\r\n")
         sb.append("\r\n")
 
         output.write(sb.toString().toByteArray(Charsets.UTF_8))
-        if (response.bodyBytes.isNotEmpty()) {
+        if (response.streamWriter != null) {
+            response.streamWriter.invoke(output)
+        } else if (response.bodyBytes.isNotEmpty()) {
             output.write(response.bodyBytes)
         }
         output.flush()

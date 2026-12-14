@@ -3,6 +3,7 @@ package app.hearth.server.db
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -23,6 +24,7 @@ class HearthDatabaseManager @Inject constructor(
 ) {
     private val revision = AtomicLong(0)
     private val changes = ArrayDeque<JSONObject>()
+    private var changesLoaded = false
     private val dbDir: File
         get() = File(context.filesDir, "hearth_db").apply {
             if (!exists() && !mkdirs()) throw IllegalStateException("Could not create database directory")
@@ -87,15 +89,61 @@ class HearthDatabaseManager @Inject constructor(
     }
 
     @Synchronized
-    fun changesSince(since: Long): List<JSONObject> = changes.filter { it.optLong("_rev", 0) > since }.map { JSONObject(it.toString()) }
+    fun changesSince(since: Long): List<JSONObject> {
+        loadChanges()
+        return changes.filter { it.optLong("_rev", 0) > since }.map { JSONObject(it.toString()) }
+    }
+
+    @Synchronized
+    fun applyReplicatedChanges(events: JSONArray): Int {
+        var applied = 0
+        for (index in 0 until events.length()) {
+            val event = events.optJSONObject(index) ?: continue
+            val collection = event.optString("collection")
+            val document = event.optJSONObject("document") ?: continue
+            val id = document.optString("id")
+            if (!collection.matches(Regex("[A-Za-z0-9_-]{1,64}")) || !id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) continue
+            val incomingRev = document.optLong("_rev", 0)
+            val current = getDocument(collection, id)
+            if (current != null && current.optLong("_rev", 0) >= incomingRev) continue
+            if (document.optBoolean("_deleted", false)) {
+                documentFile(collection, id).delete()
+            } else {
+                ensureCollection(collection)
+                writeAtomically(documentFile(collection, id), document.toString())
+            }
+            revision.set(maxOf(revision.get(), incomingRev)); changes.addLast(JSONObject(event.toString())); applied++
+        }
+        while (changes.size > 2000) changes.removeFirst()
+        persistChanges()
+        return applied
+    }
 
     private fun stamp(document: JSONObject) {
         document.put("_rev", revision.incrementAndGet()).put("_updatedAt", System.currentTimeMillis())
     }
 
     private fun recordChange(collection: String, document: JSONObject) {
+        loadChanges()
         changes.addLast(JSONObject().put("collection", collection).put("document", JSONObject(document.toString())).put("_rev", document.optLong("_rev")))
         while (changes.size > 2000) changes.removeFirst()
+        persistChanges()
+    }
+
+    private fun loadChanges() {
+        if (changesLoaded) return
+        changesLoaded = true
+        val file = File(dbDir, "_changes.json")
+        runCatching {
+            val array = JSONArray(readSecure(file))
+            for (index in 0 until array.length()) array.optJSONObject(index)?.let { changes.addLast(it); revision.set(maxOf(revision.get(), it.optLong("_rev", 0))) }
+        }
+    }
+
+    private fun persistChanges() {
+        val file = File(dbDir, "_changes.json")
+        val array = JSONArray(); changes.forEach { array.put(it) }
+        writeAtomically(file, array.toString())
     }
 
     @Synchronized
