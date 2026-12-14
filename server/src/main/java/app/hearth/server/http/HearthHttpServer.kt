@@ -67,6 +67,8 @@ class HearthHttpServer @Inject constructor(
                     "root=${if (shellEngine.isRootAccessGranted()) "granted" else "not granted"}, " +
                     "website=${site.status.value}. Use the Terminal screen for an allow-listed command check."
                 "/database" -> "Database collections: ${databaseManager.getCollections().joinToString(", ").ifBlank { "none" }}."
+                "/projects" -> "HearthDB projects: ${(projects?.list()?.joinToString(", ") { "${it.name} (${it.namespace})" } ?: "").ifBlank { "none" }}."
+                "/db-changes" -> "Database change feed currently contains ${databaseManager.changesSince(0).size} recent local changes."
                 "/website" -> "Website sharing is ${site.status.value}."
                 "/start-server" -> if (start()) "Hearth server started on port $port." else "Hearth server could not start."
                 "/stop-server" -> { stop(); "Hearth server stopped." }

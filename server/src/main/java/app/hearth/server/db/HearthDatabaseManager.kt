@@ -6,6 +6,14 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import java.security.KeyStore
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,14 +52,14 @@ class HearthDatabaseManager @Inject constructor(
         if (!colDir.exists() || !colDir.isDirectory) return emptyList()
         return (colDir.listFiles { file -> file.isFile && file.extension == "json" } ?: return emptyList())
             .sortedByDescending(File::lastModified)
-            .mapNotNull { file -> runCatching { JSONObject(file.readText()) }.getOrNull() }
+            .mapNotNull { file -> runCatching { JSONObject(readSecure(file)) }.getOrNull() }
     }
 
     @Synchronized
     fun getDocument(collection: String, id: String): JSONObject? {
         val file = documentFile(collection, id)
         if (!file.exists() || !file.isFile) return null
-        return runCatching { JSONObject(file.readText()) }.getOrNull()
+        return runCatching { JSONObject(readSecure(file)) }.getOrNull()
     }
 
     @Synchronized
@@ -127,7 +135,7 @@ class HearthDatabaseManager @Inject constructor(
     private fun writeAtomically(destination: File, content: String) {
         val temporary = File(destination.parentFile, ".${destination.name}.${UUID.randomUUID()}.tmp")
         try {
-            temporary.writeText(content)
+            temporary.writeText(encrypt(content))
             if (!temporary.renameTo(destination)) {
                 destination.writeText(content)
                 if (!temporary.delete()) temporary.deleteOnExit()
@@ -136,5 +144,52 @@ class HearthDatabaseManager @Inject constructor(
             temporary.delete()
             throw error
         }
+    }
+
+    private fun readSecure(file: File): String {
+        val raw = file.readText()
+        if (!raw.startsWith(ENCRYPTED_PREFIX)) {
+            // One-time migration for documents written by older Hearth versions.
+            runCatching { writeAtomically(file, raw) }
+            return raw
+        }
+        return decrypt(raw.removePrefix(ENCRYPTED_PREFIX))
+    }
+
+    private fun secretKey(): SecretKey? = runCatching {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existing != null) existing else KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setUserAuthenticationRequired(false).build())
+        }.generateKey()
+    }.getOrNull()
+
+    private fun encrypt(plain: String): String {
+        val key = secretKey() ?: return plain
+        return runCatching {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
+            val ciphertext = cipher.doFinal(plain.toByteArray())
+            val payload = ByteArray(cipher.iv.size + ciphertext.size)
+            cipher.iv.copyInto(payload, 0)
+            ciphertext.copyInto(payload, cipher.iv.size)
+            ENCRYPTED_PREFIX + Base64.encodeToString(payload, Base64.NO_WRAP)
+        }.getOrDefault(plain)
+    }
+
+    private fun decrypt(encoded: String): String {
+        val key = secretKey() ?: return encoded
+        return runCatching {
+            val payload = Base64.decode(encoded, Base64.NO_WRAP)
+            val iv = payload.copyOfRange(0, 12)
+            val ciphertext = payload.copyOfRange(12, payload.size)
+            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv)) }
+                .doFinal(ciphertext).toString(Charsets.UTF_8)
+        }.getOrElse { throw IllegalStateException("Encrypted Hearth database cannot be opened", it) }
+    }
+
+    private companion object {
+        const val KEY_ALIAS = "hearth_database_key_v1"
+        const val ENCRYPTED_PREFIX = "HEARTH1:"
     }
 }

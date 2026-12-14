@@ -150,6 +150,8 @@ class OnDeviceAiEngine(private val context: Context) {
             "/telemetry", "show telemetry", "show device health", "battery status" -> "/telemetry"
             "/diagnostics", "run diagnostics", "diagnose hearth" -> "/diagnostics"
             "/database", "show database status", "list database collections" -> "/database"
+            "/projects", "list hearthdb projects", "show database projects" -> "/projects"
+            "/db-changes", "show database changes", "show recent database changes" -> "/db-changes"
             "/website", "show website status", "is the website running" -> "/website"
             "/privileges", "show permissions", "show privilege status", "is root available" -> "/privileges"
             "/start-server", "start hearth server" -> "/start-server"

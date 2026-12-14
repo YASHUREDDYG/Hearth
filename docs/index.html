@@ -39,6 +39,7 @@
         <ul class="nav-links">
           <li><a href="#features">Features</a></li>
           <li><a href="#ai-technology">AI technology</a></li>
+          <li><a href="#database-projects">Database projects</a></li>
           <li><a href="#how-it-works">How It Works</a></li>
           <li><a href="#faq">FAQ</a></li>
           <li><a href="https://github.com/YASHUREDDYG/Hearth" target="_blank" rel="noopener">GitHub</a></li>
@@ -245,8 +246,28 @@
             <h3>Tools are allow-listed</h3>
             <p>AI can report status, telemetry, services, privileges, database state, and confirmed server actions. Root, Shizuku, and accessibility remain separate Android capabilities.</p>
           </article>
+          <article class="paper-card ai-tech-card">
+            <span class="ai-tech-kicker">04 · Current context</span>
+            <h3>Local knowledge with explicit network access</h3>
+            <p>Hearth remembers the local conversation and can add current web context when enabled. Network AI stays off until configured, and failures are reported instead of invented.</p>
+          </article>
         </div>
         <p class="ai-technology-note">Hearth does not silently train itself or grant root. You choose models, permissions, and network access; every unavailable service is labelled honestly.</p>
+      </div>
+    </section>
+
+    <section id="database-projects" class="features-section">
+      <div class="container">
+        <div class="section-header">
+          <h2>Use Hearth as a local project database</h2>
+          <p>Create a scoped config in the dashboard and connect another app without sharing the dashboard PIN.</p>
+        </div>
+        <div class="features-grid">
+          <article class="paper-card"><h3>1. Create</h3><p>Open Database → Projects, enter a project name, namespace, and collections, then download <code>hearth-config.json</code>.</p></article>
+          <article class="paper-card"><h3>2. Connect</h3><p>Add <code>sdk/HearthDB.kt</code> to the client, call <code>HearthDB.open(config)</code>, and use <code>collection("notes")</code> for CRUD and polling updates.</p></article>
+          <article class="paper-card"><h3>3. Stay scoped</h3><p>The phone stores only a key hash. That key can reach its namespace, change feed, and project probe—not terminal, AI, website, or other projects.</p></article>
+        </div>
+        <p class="ai-technology-note">Data files migrate to Android Keystore AES-GCM when the secure provider is available. Change history is bounded locally; replication remains opt-in and LAN-only.</p>
       </div>
     </section>
 
