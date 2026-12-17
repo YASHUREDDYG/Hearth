@@ -41,6 +41,8 @@ class SpacesViewModel @Inject constructor(
     private val hardwareTelemetryManager: HardwareTelemetryManager
 ) : ViewModel() {
 
+    private val termux = TermuxCommandBroker(context)
+
     val templates: StateFlow<List<AppTemplate>> = templateDeploymentRepository.templates
     val tunnelStatus = tunnelManager.tunnelStatus
 
@@ -82,6 +84,9 @@ class SpacesViewModel @Inject constructor(
                 e.printStackTrace()
             }
         }
+        viewModelScope.launch {
+            termux.requested.collectLatest { updateServicesList() }
+        }
     }
 
     private fun updateServicesList() {
@@ -102,25 +107,25 @@ class SpacesViewModel @Inject constructor(
                 name = "SSH / SFTP",
                 subtitle = "Secure file access (requires an SSH runtime)",
                 icon = Icons.Rounded.Terminal,
-                isRunning = sshManager.sshStatus.value.isRunning,
+                isRunning = sshManager.sshStatus.value.isRunning || "ssh" in termux.requested.value,
                 portOrUrl = "Port ${sshManager.sshStatus.value.port}",
-                isAvailable = false
+                isAvailable = termux.available()
             ), ServiceControlItem(
                 id = "alpine",
                 name = "Alpine workspace",
                 subtitle = "Linux command space (requires a local rootfs)",
                 icon = Icons.Rounded.Layers,
-                isRunning = alpineManager.alpineStatus.value.isRunning,
+                isRunning = alpineManager.alpineStatus.value.isRunning || "alpine" in termux.requested.value,
                 portOrUrl = "Runtime not installed",
-                isAvailable = false
+                isAvailable = termux.available()
             ), ServiceControlItem(
                 id = "cloudflare",
                 name = "Public tunnel",
                 subtitle = "Optional internet access (provider not configured)",
                 icon = Icons.Rounded.Cloud,
-                isRunning = tunnelStatus.value.globalTunnelActive,
+                isRunning = tunnelStatus.value.globalTunnelActive || "cloudflare" in termux.requested.value,
                 portOrUrl = "Provider required",
-                isAvailable = false
+                isAvailable = termux.available()
             ))
             _services.value = list
         } catch (e: Exception) {
@@ -152,13 +157,13 @@ class SpacesViewModel @Inject constructor(
                     }
                 }
                 "alpine" -> {
-                    if (enable) alpineManager.startAlpineEnvironment() else alpineManager.stopAlpineEnvironment()
+                    if (enable) termux.start("alpine") else termux.stop("alpine")
                 }
                 "ssh" -> {
-                    if (enable) sshManager.startServer() else sshManager.stopServer()
+                    if (enable) termux.start("ssh") else termux.stop("ssh")
                 }
                 "cloudflare" -> {
-                    if (enable) tunnelManager.startCloudflareTunnel() else tunnelManager.stopCloudflareTunnel()
+                    if (enable) termux.start("cloudflare") else termux.stop("cloudflare")
                 }
                 "tailscale" -> {
                     if (enable) tunnelManager.connectTailscale() else tunnelManager.disconnectTailscale()
