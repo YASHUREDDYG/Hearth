@@ -22,10 +22,7 @@ internal fun RuntimeToolsCard() {
     val actions = mapOf(
         "Open Alpine Linux" to "alpine",
         "Start SSH and SFTP" to "ssh",
-        "Open a static site tunnel" to "tunnel",
-        "Run a peer diagnostic" to "peer",
-        "Chat with a local GGUF model" to "chat",
-        "Start a deployment webhook" to "deploy"
+        "Open a static site tunnel" to "tunnel"
     )
 
     fun launch(action: String) {
