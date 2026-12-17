@@ -35,7 +35,8 @@ data class ServiceControlItem(
     val subtitle: String,
     val icon: ImageVector,
     val isRunning: Boolean,
-    val portOrUrl: String
+    val portOrUrl: String,
+    val isAvailable: Boolean = true
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -176,11 +177,20 @@ fun ServiceCard(
             Switch(
                 checked = service.isRunning,
                 onCheckedChange = { onToggle(it) },
+                enabled = service.isAvailable,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = MaterialTheme.colorScheme.primary
                 )
             )
+            if (!service.isAvailable) {
+                Text(
+                    text = "Unavailable in this build",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 14.dp)
+                )
+            }
         }
     }
 }

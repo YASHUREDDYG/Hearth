@@ -17,6 +17,13 @@ Hearth v4 improves the on-device AI experience and makes capability status clear
 - Root controls clearly report when the phone is not rooted or access was not granted.
 - The diagnostic command allowlist remains active in both standard and root modes.
 
+## Spaces
+
+- Active Spaces now reflects live Hearth server, SSH, Alpine, and tunnel state.
+- Server toggles refresh after the Android service finishes starting or stopping.
+- Capabilities that require an unavailable runtime are shown as unavailable instead of appearing clickable.
+- Space status cards now show the actual port or the reason a runtime cannot start.
+
 ## Verification
 
 - Debug APK built successfully.

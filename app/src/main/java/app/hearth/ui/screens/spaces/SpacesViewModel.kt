@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 
 @HiltViewModel
@@ -94,7 +95,32 @@ class SpacesViewModel @Inject constructor(
                 subtitle = "PIN-protected local web dashboard and JSON API",
                 icon = Icons.Rounded.Public,
                 isRunning = isHttpServerRunning,
-                portOrUrl = "Port $httpPort"
+                portOrUrl = "Port $httpPort",
+                isAvailable = true
+            ), ServiceControlItem(
+                id = "ssh",
+                name = "SSH / SFTP",
+                subtitle = "Secure file access (requires an SSH runtime)",
+                icon = Icons.Rounded.Terminal,
+                isRunning = sshManager.sshStatus.value.isRunning,
+                portOrUrl = "Port ${sshManager.sshStatus.value.port}",
+                isAvailable = false
+            ), ServiceControlItem(
+                id = "alpine",
+                name = "Alpine workspace",
+                subtitle = "Linux command space (requires a local rootfs)",
+                icon = Icons.Rounded.Layers,
+                isRunning = alpineManager.alpineStatus.value.isRunning,
+                portOrUrl = "Runtime not installed",
+                isAvailable = false
+            ), ServiceControlItem(
+                id = "cloudflare",
+                name = "Public tunnel",
+                subtitle = "Optional internet access (provider not configured)",
+                icon = Icons.Rounded.Cloud,
+                isRunning = tunnelStatus.value.globalTunnelActive,
+                portOrUrl = "Provider required",
+                isAvailable = false
             ))
             _services.value = list
         } catch (e: Exception) {
@@ -109,7 +135,7 @@ class SpacesViewModel @Inject constructor(
             } else {
                 HearthServerService.stopService(context)
             }
-            updateServicesList()
+            refreshAfterServiceChange()
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -138,7 +164,7 @@ class SpacesViewModel @Inject constructor(
                     if (enable) tunnelManager.connectTailscale() else tunnelManager.disconnectTailscale()
                 }
             }
-            updateServicesList()
+            refreshAfterServiceChange()
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -155,9 +181,20 @@ class SpacesViewModel @Inject constructor(
                 } else {
                     tunnelManager.stopGlobalTunnel()
                 }
-                updateServicesList()
+                refreshAfterServiceChange()
             } catch (e: Exception) {
                 e.printStackTrace()
+            }
+        }
+    }
+
+    private fun refreshAfterServiceChange() {
+        updateServicesList()
+        viewModelScope.launch {
+            repeat(12) {
+                delay(250)
+                updateServicesList()
+                if (services.value.firstOrNull { it.id == "hearth_http" }?.isRunning == isServerRunning) return@repeat
             }
         }
     }
