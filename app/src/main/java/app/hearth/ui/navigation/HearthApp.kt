@@ -14,13 +14,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
@@ -41,7 +44,7 @@ import app.hearth.ui.screens.TerminalScreen
 import app.hearth.ui.screens.VaultScreen
 import app.hearth.ui.screens.ai.AiViewModel
 import app.hearth.ui.screens.cluster.ClusterViewModel
-import app.hearth.ui.screens.home.HomeScreenContent
+import app.hearth.ui.screens.home.HomeScreen
 import app.hearth.ui.screens.home.HomeViewModel
 import app.hearth.ui.screens.pulse.PulseViewModel
 import app.hearth.ui.screens.routines.RoutinesViewModel
@@ -79,11 +82,9 @@ fun HearthApp() {
     val clusterVm = safeHiltViewModel<ClusterViewModel>()
     val settingsVm = safeHiltViewModel<SettingsViewModel>()
 
-    // Telemetry & header states
-    val userRole = homeVm?.userRole?.collectAsState()?.value ?: app.hearth.core.model.UserRole.ADMIN
-    val batteryState = homeVm?.batteryThermalState?.collectAsState()?.value ?: app.hearth.core.model.BatteryThermalState()
-    val telemetry = homeVm?.telemetry?.collectAsState()?.value ?: app.hearth.core.telemetry.SystemTelemetry()
-    val isRooted = homeVm?.isRooted?.collectAsState()?.value ?: false
+    val batteryState by homeVm.batteryThermalState.collectAsState()
+    val telemetry by homeVm.telemetry.collectAsState()
+    val server by homeVm.serverState.collectAsState()
 
     val primaryTabs = listOf(
         NavTab("home", "Home", Icons.Rounded.Home),
@@ -100,227 +101,102 @@ fun HearthApp() {
         NavTab("cluster", "Cluster", Icons.Rounded.Hub, false)
     )
 
+    val secondary = secondaryTabs.any { it.route == currentRoute }
+    var origin by rememberSaveable { mutableStateOf("home") }
+    fun go(route: String) {
+        if (!secondary) origin = currentRoute
+        showSecondaryMenu = false
+        currentRoute = route
+    }
+    androidx.activity.compose.BackHandler(currentRoute != "home") {
+        go(if (secondary) origin else "home")
+    }
+    if (showSecondaryMenu) ModalBottomSheet(onDismissRequest = { showSecondaryMenu = false },
+        containerColor = MaterialTheme.colorScheme.surface) {
+        Text("Tools", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineSmall)
+        secondaryTabs.forEachIndexed { index, tab ->
+            ListItem(
+                headlineContent = { Text(tab.label) },
+                supportingContent = { Text(listOf("Database and snapshots","Device health","Automation","Paired devices")[index]) },
+                leadingContent = { Icon(tab.icon, null, tint = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) },
+                modifier = Modifier.clickable { go(tab.route) }
+            )
+        }
+    }
+    val savedScreens = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    var pendingMessage by remember { mutableStateOf<String?>(null) }
+    pendingMessage?.let { message ->
+        val action = app.hearth.ai.HearthQuestions.action(message)
+        if (action != null) AlertDialog(
+            onDismissRequest = { pendingMessage = null },
+            title = { Text("Confirm action") },
+            text = { Text(action.label + "?") },
+            confirmButton = { TextButton(onClick = {
+                pendingMessage = null
+                aiVm.sendMessage(message, action.command)
+            }) { Text("Confirm") } },
+            dismissButton = { TextButton(onClick = { pendingMessage = null }) { Text("Cancel") } }
+        )
+    }
+    val keyboard = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     Scaffold(
+        containerColor = Color.Transparent,
+        modifier = Modifier.imePadding().drawWithCache {
+            // Fixed, soft light fields behind the translucent controls. No live blur on older GPUs.
+            fun light(x: Float, y: Float, color: Color, radius: Float) =
+                Brush.radialGradient(listOf(color, color.copy(alpha = 0f)),
+                    Offset(x * size.width, y * size.height), radius * size.maxDimension)
+            val lights = listOf(
+                light(.88f, .10f, Color(0x85F2A680), .46f),
+                light(.12f, .36f, Color(0x7AC6D6E8), .44f),
+                light(.82f, .72f, Color(0x7AF6C6A2), .46f),
+                light(.20f, .92f, Color(0x73D2DEEA), .45f)
+            )
+            onDrawBehind { lights.forEach { drawRect(it) } }
+        },
         topBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.background,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = app.hearth.R.drawable.ic_hearth_logo),
-                            contentDescription = "Hearth logo",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(30.dp)
-                        )
-                        Text(
-                            text = "Hearth",
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 24.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-
-                        // Real-time server IP badge
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(if (homeVm?.isServerRunning == true) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
-                                )
-                                val displayIp = if (telemetry.deviceIp.contains("Disconnected")) {
-                                    telemetry.deviceIp
-                                } else {
-                                    "http://${telemetry.deviceIp}:8080"
-                                }
-                                Text(
-                                    text = displayIp,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        // Live battery & thermal pill
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BatteryChargingFull,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "${batteryState.batteryLevel}% • ${batteryState.temperatureCelsius.toInt()}°C",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-
-                        // SU Root badge
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isRooted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Text(
-                                text = if (isRooted) "SU Root" else "User",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (isRooted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+            Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (secondary) IconButton(onClick = { go(origin) }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                } else if (currentRoute == "home") {
+                    Image(painterResource(app.hearth.R.drawable.ic_hearth_logo), null, Modifier.size(46.dp))
+                }
+                val title = when(currentRoute) {
+                    "home" -> "Hearth"
+                    "ai" -> "AI Assistant"
+                    else -> (primaryTabs + secondaryTabs).first { it.route == currentRoute }.label
+                }
+                Text(title, Modifier.weight(1f), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                if (!secondary) {
+                    Surface(onClick = { showSecondaryMenu = true }, shape = CircleShape,
+                        shadowElevation = 2.dp, color = Color.White.copy(alpha = .9f)) {
+                        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.GridView, null, Modifier.size(19.dp))
+                            Text("Tools", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
             }
         },
         bottomBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(bottom = 16.dp, start = 16.dp, end = 16.dp),
-                contentAlignment = Alignment.BottomCenter
+            if (!secondary && !keyboard) Surface(
+                modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(34.dp), shadowElevation = 2.dp,
+                border = BorderStroke(1.dp, Color.White), color = Color.White.copy(alpha = .95f)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Secondary Tab Selector Card (when More is open or a secondary tab is active)
-                    if (showSecondaryMenu || secondaryTabs.any { it.route == currentRoute }) {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 8.dp,
-                            shadowElevation = 4.dp,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                secondaryTabs.forEach { tab ->
-                                    val isSelected = currentRoute == tab.route
-                                    Surface(
-                                        onClick = {
-                                            haptics.performTick()
-                                            currentRoute = tab.route
-                                            showSecondaryMenu = false
-                                        },
-                                        shape = CircleShape,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = tab.icon,
-                                                contentDescription = tab.label,
-                                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = tab.label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Primary Floating Pill Navigation Bar
-                    Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 8.dp,
-                        shadowElevation = 6.dp,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            primaryTabs.forEach { tab ->
-                                val selected = currentRoute == tab.route
-                                FloatingNavPillItem(
-                                    tab = tab,
-                                    selected = selected,
-                                    onClick = {
-                                        haptics.performTick()
-                                        currentRoute = tab.route
-                                        showSecondaryMenu = false
-                                    }
-                                )
-                            }
-
-                            // Secondary Menu Toggle Pill ("+ More")
-                            val secondaryActive = secondaryTabs.any { it.route == currentRoute }
-                            Surface(
-                                onClick = {
-                                    haptics.performTick()
-                                    showSecondaryMenu = !showSecondaryMenu
-                                },
-                                shape = CircleShape,
-                                color = if (secondaryActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.height(38.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (showSecondaryMenu) Icons.Rounded.Close else Icons.Rounded.MoreHoriz,
-                                        contentDescription = "More Tools",
-                                        tint = if (secondaryActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                Row(Modifier.fillMaxWidth().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    primaryTabs.forEach { tab ->
+                        val selected = tab.route == currentRoute
+                        val tint by androidx.compose.animation.animateColorAsState(
+                            if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, label = "dock")
+                        Surface(onClick = { haptics.performTick(); go(tab.route) }, modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(28.dp), color = tint,
+                            contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) {
+                            Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(tab.icon, null, Modifier.size(23.dp))
+                                Text(tab.label, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -332,210 +208,160 @@ fun HearthApp() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+
         ) {
             Crossfade(
                 targetState = currentRoute,
                 label = "screen_transition"
             ) { route ->
-                when (route) {
-                    "home" -> {
-                        val templates = homeVm?.templates?.collectAsState()?.value ?: emptyList()
-                        val snapshots = homeVm?.snapshots?.collectAsState()?.value ?: emptyList()
-                        HomeScreenContent(
-                            userRole = userRole,
-                            batteryState = batteryState,
-                            telemetry = telemetry,
-                            isServerRunning = homeVm?.isServerRunning ?: false,
-                            sessionPin = homeVm?.sessionPin ?: "******",
-                            templates = templates,
-                            snapshots = snapshots,
-                            isRooted = isRooted,
-                            onToggleUserRole = { homeVm?.toggleUserRole() },
-                            onToggleTemplate = { id -> homeVm?.toggleTemplate(id) },
-                            onCreateSnapshot = { homeVm?.createSnapshot() }
-                        )
-                    }
+                savedScreens.SaveableStateProvider(route) {
+                    when (route) {
+                        "home" -> HomeScreen(homeVm, ::go)
 
-                    "spaces" -> {
-                        val services = spacesVm?.services?.collectAsState()?.value ?: emptyList()
-                        val templates = spacesVm?.templates?.collectAsState()?.value ?: app.hearth.core.model.PresetAppTemplates.defaultTemplates
-                        SpacesScreen(
-                            services = services,
-                            templates = templates,
-                            isServerRunning = spacesVm?.isServerRunning ?: false,
-                            deviceIp = spacesVm?.deviceIp ?: telemetry.deviceIp,
-                            port = spacesVm?.port ?: 8080,
-                            sessionPin = spacesVm?.sessionPin ?: "******",
-                            onToggleServer = { enable -> spacesVm?.toggleServer(enable) },
-                            onToggleService = { id, running -> spacesVm?.toggleService(id, running) },
-                            onToggleTemplate = { id -> spacesVm?.toggleTemplate(id) }
-                        )
-                    }
+                        "spaces" -> {
+                            val services = spacesVm?.services?.collectAsState()?.value ?: emptyList()
+                            val templates = spacesVm?.templates?.collectAsState()?.value ?: app.hearth.core.model.PresetAppTemplates.defaultTemplates
+                            SpacesScreen(
+                                services = services.filterNot { it.id == "hearth_http" },
+                                templates = templates,
+                                isServerRunning = server.isRunning,
+                                deviceIp = server.deviceIp,
+                                port = server.port,
+                                sessionPin = server.activePin.ifBlank { homeVm.sessionPin },
+                                onToggleServer = homeVm::toggleServer,
+                                tools = { app.hearth.ui.screens.settings.RuntimeToolsCard() },
+                                onToggleService = { id, running -> spacesVm?.toggleService(id, running) },
+                                onToggleTemplate = { id -> spacesVm?.toggleTemplate(id) }
+                            )
+                        }
 
-                    "ai" -> {
-                        val activeModel = aiVm?.activeModel?.collectAsState()?.value ?: app.hearth.core.model.AiModelInfo("unavailable", "No local model", "", false)
-                        val availableModels = aiVm?.availableModels?.collectAsState()?.value ?: emptyList()
-                        val messages = aiVm?.messages?.collectAsState()?.value ?: listOf(
-                            app.hearth.core.model.AiChatMessage(role = app.hearth.core.model.AiRole.ASSISTANT, text = "No local inference runtime is installed in this build.")
-                        )
-                        val isGenerating = aiVm?.isGenerating?.collectAsState()?.value ?: false
+                        "ai" -> {
+                            val activeModel = aiVm?.activeModel?.collectAsState()?.value ?: app.hearth.core.model.AiModelInfo("unavailable", "No local model", "", false)
+                            val availableModels = aiVm?.availableModels?.collectAsState()?.value ?: emptyList()
+                            val messages = aiVm?.messages?.collectAsState()?.value ?: listOf(
+                                app.hearth.core.model.AiChatMessage(role = app.hearth.core.model.AiRole.ASSISTANT, text = "No local inference runtime is installed in this build.")
+                            )
+                            val isGenerating = aiVm?.isGenerating?.collectAsState()?.value ?: false
 
-                        AiChatScreen(
-                            progress = aiVm?.progress?.collectAsState()?.value,
-                            onDownload = { aiVm?.download() },
-                            activeModel = activeModel,
-                            availableModels = availableModels,
-                            messages = messages,
-                            isGenerating = isGenerating,
-                            onSelectModel = { id -> aiVm?.selectModel(id) },
-                            onSendMessage = { msg -> aiVm?.sendMessage(msg) },
-                            onClearChat = { aiVm?.clearChat() }
-                        )
-                    }
+                            val related = messages.lastOrNull { it.role == app.hearth.core.model.AiRole.USER }
+                                ?.let { app.hearth.ai.HearthQuestions.destination(it.text) }
+                            AiChatScreen(
+                                relatedScreen = (primaryTabs + secondaryTabs).firstOrNull { it.route == related }?.label,
+                                onOpenRelated = { related?.let { go(it) } },
+                                networkEnabled = aiVm.networkEnabled.collectAsState().value,
+                                webLookup = aiVm.webLookup.collectAsState().value,
+                                onWebLookup = aiVm::setWebLookup,
+                                progress = aiVm?.progress?.collectAsState()?.value,
+                                onDownload = { aiVm?.download() },
+                                activeModel = activeModel,
+                                availableModels = availableModels,
+                                messages = messages,
+                                isGenerating = isGenerating,
+                                onSelectModel = { id -> aiVm?.selectModel(id) },
+                                onSendMessage = { msg ->
+                                    if (app.hearth.ai.HearthQuestions.action(msg) != null) pendingMessage = msg
+                                    else aiVm.sendMessage(msg)
+                                },
+                                onClearChat = { aiVm?.clearChat() }
+                            )
+                        }
 
-                    "terminal" -> {
-                        val outputLines = terminalVm?.outputLines?.collectAsState()?.value ?: emptyList()
-                        val useRoot = terminalVm?.useRoot?.collectAsState()?.value ?: false
-                        val rooted = terminalVm?.isRooted?.collectAsState()?.value ?: false
+                        "terminal" -> {
+                            val outputLines = terminalVm?.outputLines?.collectAsState()?.value ?: emptyList()
+                            val useRoot = terminalVm?.useRoot?.collectAsState()?.value ?: false
+                            val rooted = terminalVm?.isRooted?.collectAsState()?.value ?: false
 
-                        TerminalScreen(
-                            outputLines = outputLines,
-                            useRoot = useRoot,
-                            isRooted = rooted,
-                            onExecuteCommand = { cmd -> terminalVm?.executeCommand(cmd) },
-                            onClearConsole = { terminalVm?.clearConsole() },
-                            onToggleUseRoot = { b -> terminalVm?.toggleUseRoot(b) }
-                        )
-                    }
+                            TerminalScreen(
+                                outputLines = outputLines,
+                                useRoot = useRoot,
+                                isRooted = rooted,
+                                onExecuteCommand = { cmd -> terminalVm?.executeCommand(cmd) },
+                                onClearConsole = { terminalVm?.clearConsole() },
+                                onToggleUseRoot = { b -> terminalVm?.toggleUseRoot(b) }
+                            )
+                        }
 
-                    "vault" -> {
-                        val snapshots = vaultVm?.snapshots?.collectAsState()?.value ?: emptyList()
-                        val config = vaultVm?.webDeployConfig?.collectAsState()?.value ?: app.hearth.core.model.WebDeployConfig()
-                        val logs = vaultVm?.deployLogs?.collectAsState()?.value ?: emptyList()
-                        val dbCollections = vaultVm?.dbCollections?.collectAsState()?.value ?: listOf("devices", "settings", "telemetry")
-                        val totalDocCount = vaultVm?.totalDocCount?.collectAsState()?.value ?: 0
+                        "vault" -> {
+                            LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vaultVm.refreshDbState() } }
+                            val snapshots = vaultVm?.snapshots?.collectAsState()?.value ?: emptyList()
+                            val config = vaultVm?.webDeployConfig?.collectAsState()?.value ?: app.hearth.core.model.WebDeployConfig()
+                            val logs = vaultVm?.deployLogs?.collectAsState()?.value ?: emptyList()
+                            val dbCollections = vaultVm?.dbCollections?.collectAsState()?.value ?: listOf("devices", "settings", "telemetry")
+                            val totalDocCount = vaultVm?.totalDocCount?.collectAsState()?.value ?: 0
 
-                        VaultScreen(
-                            snapshots = snapshots,
-                            webDeployConfig = config,
-                            deployLogs = logs,
-                            collections = dbCollections,
-                            totalDocCount = totalDocCount,
-                            deviceIp = vaultVm?.deviceIp ?: telemetry.deviceIp,
-                            port = vaultVm?.port ?: 8080,
-                            sessionPin = vaultVm?.sessionPin ?: "******",
-                            onGetCollectionDocs = { col -> vaultVm?.getCollectionDocs(col) ?: emptyList() },
-                            onInsertDocument = { col, json -> vaultVm?.insertDocument(col, json) },
-                            onDeleteDocument = { col, id -> vaultVm?.deleteDocument(col, id) },
-                            onCreateSnapshot = { vaultVm?.createSnapshot() },
-                            onRestoreSnapshot = { id -> vaultVm?.restoreSnapshot(id) },
-                            onDeleteSnapshot = { id -> vaultVm?.deleteSnapshot(id) },
-                            onTriggerDeploy = { vaultVm?.triggerDeploy() },
-                            onGenerateSecret = { vaultVm?.generateSecret() }
-                        )
-                    }
+                            VaultScreen(
+                                snapshots = snapshots,
+                                webDeployConfig = config,
+                                deployLogs = logs,
+                                collections = dbCollections,
+                                totalDocCount = totalDocCount,
+                                deviceIp = vaultVm?.deviceIp ?: telemetry.deviceIp,
+                                port = vaultVm?.port ?: 8080,
+                                sessionPin = vaultVm?.sessionPin ?: "******",
+                                onGetCollectionDocs = { col -> vaultVm?.getCollectionDocs(col) ?: emptyList() },
+                                onInsertDocument = { col, json -> vaultVm?.insertDocument(col, json) },
+                                onDeleteDocument = { col, id -> vaultVm?.deleteDocument(col, id) },
+                                onCreateSnapshot = { vaultVm?.createSnapshot() },
+                                onRestoreSnapshot = { id -> vaultVm?.restoreSnapshot(id) },
+                                onDeleteSnapshot = { id -> vaultVm?.deleteSnapshot(id) },
+                                onTriggerDeploy = { vaultVm?.triggerDeploy() },
+                                onGenerateSecret = { vaultVm?.generateSecret() }
+                            )
+                        }
 
-                    "pulse" -> {
-                        val telemetryState = pulseVm?.telemetry?.collectAsState()?.value ?: app.hearth.core.telemetry.SystemTelemetry()
-                        val thermal = pulseVm?.thermalState?.collectAsState()?.value ?: batteryState
+                        "pulse" -> {
+                            val telemetryState = pulseVm?.telemetry?.collectAsState()?.value ?: app.hearth.core.telemetry.SystemTelemetry()
+                            val thermal = pulseVm?.thermalState?.collectAsState()?.value ?: batteryState
 
-                        val hasRam = telemetryState.ramTotalBytes > 0 && telemetryState.ramAvailableBytes >= 0
-                        val hasStorage = telemetryState.totalStorageBytes > 0 && telemetryState.usableStorageBytes >= 0
-                        PulseScreen(
-                            cpuPercent = -1f,
-                            ramUsedGb = if (hasRam) ((telemetryState.ramTotalBytes - telemetryState.ramAvailableBytes).coerceAtLeast(0L) / (1024f * 1024f * 1024f)) else -1f,
-                            ramTotalGb = if (hasRam) (telemetryState.ramTotalBytes / (1024f * 1024f * 1024f)) else -1f,
-                            storageUsedGb = if (hasStorage) ((telemetryState.totalStorageBytes - telemetryState.usableStorageBytes).coerceAtLeast(0L) / (1024f * 1024f * 1024f)) else -1f,
-                            storageTotalGb = if (hasStorage) (telemetryState.totalStorageBytes / (1024f * 1024f * 1024f)) else -1f,
-                            thermalState = thermal,
-                            onKillProcess = { pid -> pulseVm?.killProcess(pid) }
-                        )
-                    }
+                            val hasRam = telemetryState.ramTotalBytes > 0 && telemetryState.ramAvailableBytes >= 0
+                            val hasStorage = telemetryState.totalStorageBytes > 0 && telemetryState.usableStorageBytes >= 0
+                            PulseScreen(
+                                uptimeMs = telemetryState.uptimeMs,
+                                serverRunning = server.isRunning,
+                                cpuPercent = -1f,
+                                ramUsedGb = if (hasRam) ((telemetryState.ramTotalBytes - telemetryState.ramAvailableBytes).coerceAtLeast(0L) / (1024f * 1024f * 1024f)) else -1f,
+                                ramTotalGb = if (hasRam) (telemetryState.ramTotalBytes / (1024f * 1024f * 1024f)) else -1f,
+                                storageUsedGb = if (hasStorage) ((telemetryState.totalStorageBytes - telemetryState.usableStorageBytes).coerceAtLeast(0L) / (1024f * 1024f * 1024f)) else -1f,
+                                storageTotalGb = if (hasStorage) (telemetryState.totalStorageBytes / (1024f * 1024f * 1024f)) else -1f,
+                                thermalState = thermal,
+                                onKillProcess = { pid -> pulseVm?.killProcess(pid) }
+                            )
+                        }
 
-                    "routines" -> {
-                        val routines = routinesVm?.routines?.collectAsState()?.value ?: emptyList()
-                        RoutinesScreen(
-                            routines = routines,
-                            onToggleRoutine = { id -> routinesVm?.toggleRoutine(id) },
-                            onDeleteRoutine = { id -> routinesVm?.deleteRoutine(id) },
-                            onCreateRoutine = { r -> routinesVm?.createRoutine(r) }
-                        )
-                    }
+                        "routines" -> {
+                            val routines = routinesVm?.routines?.collectAsState()?.value ?: emptyList()
+                            RoutinesScreen(
+                                routines = routines,
+                                onToggleRoutine = { id -> routinesVm?.toggleRoutine(id) },
+                                onDeleteRoutine = { id -> routinesVm?.deleteRoutine(id) },
+                                onCreateRoutine = { r -> routinesVm?.createRoutine(r) }
+                            )
+                        }
 
-                    "cluster" -> {
-                        val nodes = clusterVm?.nodes?.collectAsState()?.value ?: emptyList()
-                        val tasks = clusterVm?.tasks?.collectAsState()?.value ?: emptyList()
-                        val migrations = clusterVm?.migrations?.collectAsState()?.value ?: emptyList()
-                        val isDiscovering = clusterVm?.isDiscovering?.collectAsState()?.value ?: false
+                        "cluster" -> {
+                            val nodes = clusterVm?.nodes?.collectAsState()?.value ?: emptyList()
+                            val tasks = clusterVm?.tasks?.collectAsState()?.value ?: emptyList()
+                            val migrations = clusterVm?.migrations?.collectAsState()?.value ?: emptyList()
+                            val isDiscovering = clusterVm?.isDiscovering?.collectAsState()?.value ?: false
 
-                        ClusterScreen(
-                            nodes = nodes,
-                            tasks = tasks,
-                            migrations = migrations,
-                            isDiscovering = isDiscovering,
-                            onDiscoverNodes = { clusterVm?.discoverNodes() },
-                            onPairDevice = { code -> clusterVm?.pairDevice("Cluster Node", code) },
-                            onUnpairDevice = { id -> clusterVm?.unpairDevice(id) },
-                            onOffloadTask = { name, node -> clusterVm?.offloadTask(name, node) },
-                            onMigrateService = { service, node -> clusterVm?.migrateService(service, node) }
-                        )
-                    }
+                            ClusterScreen(
+                                nodes = nodes,
+                                tasks = tasks,
+                                migrations = migrations,
+                                isDiscovering = isDiscovering,
+                                onDiscoverNodes = { clusterVm?.discoverNodes() },
+                                onPairDevice = { code -> clusterVm?.pairDevice("Cluster Node", code) },
+                                onUnpairDevice = { id -> clusterVm?.unpairDevice(id) },
+                                onOffloadTask = { name, node -> clusterVm?.offloadTask(name, node) },
+                                onMigrateService = { service, node -> clusterVm?.migrateService(service, node) }
+                            )
+                        }
 
-                    "settings" -> {
-                        app.hearth.ui.screens.settings.SettingsScreen(viewModel = settingsVm)
-                    }
-
-                    else -> {
-                        HomeScreenContent(
-                            userRole = userRole,
-                            batteryState = batteryState,
-                            telemetry = telemetry,
-                            isServerRunning = homeVm?.isServerRunning ?: false,
-                            sessionPin = homeVm?.sessionPin ?: "******",
-                            templates = emptyList(),
-                            snapshots = emptyList(),
-                            isRooted = isRooted,
-                            onToggleUserRole = {},
-                            onToggleTemplate = {},
-                            onCreateSnapshot = {}
-                        )
+                        "settings" -> {
+                            app.hearth.ui.screens.settings.SettingsScreen(viewModel = settingsVm)
+                        }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun FloatingNavPillItem(
-    tab: NavTab,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        modifier = Modifier.height(38.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = tab.icon,
-                contentDescription = tab.label,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            if (selected) {
-                Text(
-                    text = tab.label,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
             }
         }
     }

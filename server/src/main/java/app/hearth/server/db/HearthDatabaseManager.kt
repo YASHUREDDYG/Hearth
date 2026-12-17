@@ -163,7 +163,10 @@ class HearthDatabaseManager @Inject constructor(
     }
 
     @Synchronized
-    fun getTotalDocumentCount(): Int = getCollections().sumOf { collection ->
+    fun getTotalDocumentCount(): Int = documentCounts().values.sum()
+
+    @Synchronized
+    fun documentCounts(): Map<String, Int> = getCollections().associateWith { collection ->
         val dir = collectionDirectory(collection)
         dir.listFiles { file -> file.isFile && file.extension == "json" }?.size ?: 0
     }
@@ -198,7 +201,7 @@ class HearthDatabaseManager @Inject constructor(
         val raw = file.readText()
         if (!raw.startsWith(ENCRYPTED_PREFIX)) {
             // One-time migration for documents written by older Hearth versions.
-            runCatching { writeAtomically(file, raw) }
+            runCatching { JSONObject(raw); writeAtomically(file, raw) }
             return raw
         }
         return decrypt(raw.removePrefix(ENCRYPTED_PREFIX))

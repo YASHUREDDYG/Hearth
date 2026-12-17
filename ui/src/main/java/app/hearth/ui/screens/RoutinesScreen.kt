@@ -32,29 +32,7 @@ fun RoutinesScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Routine Engine",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                        Text(
-                            text = "Automated Trigger & Action Rules (${routines.count { it.isEnabled }} active)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
+        contentWindowInsets = WindowInsets(0,0,0,0),
         floatingActionButton = {
             if (routines.isNotEmpty()) {
             ExtendedFloatingActionButton(
@@ -128,7 +106,7 @@ fun RoutineCard(
                 Text(
                     text = routine.name,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.onSurface
@@ -235,7 +213,7 @@ fun CreateRoutineDialog(
         title = {
             Text(
                 "Create New Routine",
-                style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif)
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.SansSerif)
             )
         },
         text = {

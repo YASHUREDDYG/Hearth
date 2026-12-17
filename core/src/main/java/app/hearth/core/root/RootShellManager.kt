@@ -41,7 +41,7 @@ class RootShellManager @Inject constructor() {
     private fun isDeviceRootedInternal(): Boolean {
         return suBinaryPaths.any { path ->
             try {
-                File(path).exists()
+                File(path).canExecute()
             } catch (e: Exception) {
                 false
             }

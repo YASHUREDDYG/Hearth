@@ -2,6 +2,7 @@ package app.hearth.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,12 +47,17 @@ fun AiChatScreen(
         AiChatMessage(role = AiRole.SYSTEM, text = "You are Hearth AI, a warm paper server assistant."),
         AiChatMessage(role = AiRole.ASSISTANT, text = "Hello! I am Hearth AI, running on-device. How can I assist you with your home server, battery sentry, or automated routines today?")
     ),
+    networkEnabled: Boolean = false,
+    webLookup: Boolean = false,
+    onWebLookup: (Boolean) -> Unit = {},
     progress: Float? = null,
     onDownload: () -> Unit = {},
     isGenerating: Boolean = false,
     onSelectModel: (String) -> Unit = {},
     onSendMessage: (String) -> Unit = {},
-    onClearChat: () -> Unit = {}
+    onClearChat: () -> Unit = {},
+    relatedScreen: String? = null,
+    onOpenRelated: () -> Unit = {}
 ) {
     var promptText by remember { mutableStateOf("") }
     var dropdownExpanded by remember { mutableStateOf(false) }
@@ -77,287 +83,108 @@ fun AiChatScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Hearth AI Assistant",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = if (activeModel.isDownloaded) "Runs on this phone" else "Download the model to chat offline",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = onClearChat) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Clear Chat",
-                                tint = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-                    }
+    LaunchedEffect(messages.lastOrNull()?.text) {
+        if (isGenerating && messages.lastOrNull()?.role == AiRole.ASSISTANT &&
+            !listState.isScrollInProgress && listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == messages.lastIndex) {
+            val last = listState.layoutInfo.visibleItemsInfo.last()
+            val overflow = last.offset + last.size - listState.layoutInfo.viewportEndOffset
+            if (overflow in 1..160) listState.scrollBy(overflow.toFloat())
+        }
+    }
+    var confirmClear by remember { mutableStateOf(false) }
+    if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
+        title = { Text("Clear conversation?") },
+        confirmButton = { TextButton(onClick = { onClearChat(); confirmClear = false }) { Text("Clear") } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } })
+    var privacy by remember { mutableStateOf(false) }
+    if (privacy) AlertDialog(onDismissRequest = { privacy = false },
+        title = { Text("AI connections") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (networkEnabled) "Network AI is enabled. Prompts and recent messages may go to your configured provider. Manage the provider in the browser dashboard."
+                    else "Network AI is off. Downloaded models run on this phone.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Web lookup", Modifier.weight(1f))
+                    Switch(checked = webLookup, onCheckedChange = onWebLookup)
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (!activeModel.isDownloaded) {
-                    TextButton(onClick = onDownload, enabled = progress == null) {
-                        Text(progress?.let { "Downloading " + (it * 100).toInt() + "%" } ?: "Download " + activeModel.name)
-                    }
-                }
-                // Model Selector Pill Dropdown
-                Box {
-                    Surface(
-                        onClick = { dropdownExpanded = true },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Memory,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = activeModel.name,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = activeModel.parameterSize,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowDropDown,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    DropdownMenu(
-                        expanded = dropdownExpanded,
-                        onDismissRequest = { dropdownExpanded = false },
-                        modifier = Modifier.background(MaterialTheme.colorScheme.surface)
-                    ) {
-                        availableModels.forEach { model ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = model.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (model.id == activeModel.id) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                        if (model.isDownloaded) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.CheckCircle,
-                                                contentDescription = "Downloaded",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                },
-                                onClick = {
-                                    onSelectModel(model.id)
-                                    dropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
+                Text("For web searches or current information, up to 240 characters go to DuckDuckGo. Try “Search the web for …”. Avoid sharing sensitive information.")
+            }
+        }, confirmButton = { TextButton(onClick = { privacy = false }) { Text("Done") } })
+    if (dropdownExpanded) ModalBottomSheet(onDismissRequest = { dropdownExpanded = false },
+        containerColor = MaterialTheme.colorScheme.surface) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
+            item {
+                Text("Choose model", style = MaterialTheme.typography.headlineSmall)
+                Text("Models are stored on this phone in HEARTH/AI.", color = MaterialTheme.colorScheme.secondary)
+            }
+            if (availableModels.isEmpty()) item { Text("No models available", Modifier.padding(vertical = 18.dp)) }
+            items(availableModels) { model ->
+                ListItem(headlineContent = { Text(model.name) },
+                    supportingContent = { Text(model.parameterSize + (if (model.id == "qwen25-1-5b") " · 1.6 GB" else "") + if (model.isDownloaded) " · Installed" else " · Download required") },
+                    trailingContent = { if (model.id == activeModel.id) Icon(Icons.Rounded.Check, "Selected") },
+                    modifier = Modifier.clickable(enabled = progress == null && !isGenerating) {
+                        if (activeModel.id != model.id) onSelectModel(model.id)
+                        dropdownExpanded = false
+                    })
             }
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(vertical = 12.dp)
-            ) {
-                // Claude Hero Headline when chat is brief
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(onClick = { dropdownExpanded = true }, modifier = Modifier.weight(1f)) {
+                Text(if (availableModels.isEmpty()) "Choose model" else activeModel.name, Modifier.weight(1f))
+                Icon(Icons.Rounded.ExpandMore, null)
+            }
+            IconButton(onClick = { confirmClear = true }, enabled = messages.isNotEmpty() && !isGenerating) {
+                Icon(Icons.Rounded.DeleteOutline, "Clear chat")
+            }
+        }
+        Row(Modifier.fillMaxWidth().clickable { privacy = true }.heightIn(min = 42.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (networkEnabled || webLookup) Icons.Rounded.Public else Icons.Rounded.PhoneAndroid, null,
+                Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Text((if (networkEnabled) "Network AI" else "On this phone") + (if (webLookup) " · Web lookup on" else " · Web lookup off"),
+                Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.Rounded.Tune, "AI connections")
+        }
+        if (progress != null) {
+            LinearProgressIndicator(progress = { progress.coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
+            Text("Downloading to HEARTH/AI · ${(100*progress).toInt()}%")
+        } else if (!activeModel.isDownloaded && availableModels.isNotEmpty()) {
+            Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) { Text("Download to phone") }
+        }
+        if (messages.isEmpty()) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
                 item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        horizontalAlignment = Alignment.Start
-                    ) {
-                        Text(
-                            text = "How can Hearth help your home server today?",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 26.sp,
-                                lineHeight = 34.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Ask questions, configure battery safety thresholds, check SSH daemons, or execute system commands.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
-
-                items(messages.filter { it.role != AiRole.SYSTEM }) { msg ->
-                    ChatBubble(message = msg)
-                }
-
-                if (isGenerating) {
-                    item {
-                        GeneratingIndicator()
-                    }
+                    Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(42.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text("How can I help?", Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.headlineMedium)
+                    FilledTonalButton(onClick = { onSendMessage("/status") }) { Text("Check server status") }
+                    FilledTonalButton(onClick = { onSendMessage("/services") }) { Text("Show my services") }
                 }
             }
-
-            // Prompt Suggestion Chips Row
-            Column(modifier = Modifier.padding(bottom = 6.dp)) {
-                Text(
-                    text = "SUGGESTED ACTIONS",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(promptSuggestions) { suggestion ->
-                        SuggestionChip(
-                            onClick = {
-                                promptText = suggestion
-                                onSendMessage(suggestion)
-                                promptText = ""
-                            },
-                            label = {
-                                Text(
-                                    text = suggestion,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
-                                )
-                            },
-                            shape = CircleShape,
-                            colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                labelColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            border = SuggestionChipDefaults.suggestionChipBorder(
-                                enabled = true,
-                                borderColor = MaterialTheme.colorScheme.outline
-                            )
-                        )
-                    }
-                }
-            }
-
-            // Warm Paper Bottom Input Bar
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = promptText,
-                        onValueChange = { promptText = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = {
-                            Text(
-                                "Ask Hearth AI about your server...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            focusedContainerColor = MaterialTheme.colorScheme.background,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.background
-                        ),
-                        maxLines = 4
-                    )
-
-                    IconButton(
-                        onClick = {
-                            if (promptText.isNotBlank()) {
-                                val textToSend = promptText
-                                promptText = ""
-                                onSendMessage(textToSend)
-                            }
-                        },
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(if (promptText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send",
-                            tint = if (promptText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        } else LazyColumn(Modifier.weight(1f), state = listState) {
+            items(messages) { ChatBubble(it) }
+            if (isGenerating && messages.lastOrNull()?.role == AiRole.USER) item { GeneratingIndicator() }
+        }
+        if (relatedScreen != null && !isGenerating && promptText.isBlank()) {
+            TextButton(onClick = onOpenRelated) {
+                Text("Open $relatedScreen")
+                Icon(Icons.Rounded.ChevronRight, null)
             }
         }
+        if (promptText.startsWith("/")) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(promptSuggestions) { cmd -> SuggestionChip(onClick = { promptText = cmd }, label = { Text(cmd) }) }
+        }
+        OutlinedTextField(value = promptText, onValueChange = { promptText = it },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), maxLines = 4,
+            placeholder = { Text("Ask Hearth or type /") },
+            trailingIcon = {
+                FilledIconButton(enabled = promptText.isNotBlank() && !isGenerating, onClick = {
+                    onSendMessage(promptText.trim())
+                    promptText = ""
+                }) { Icon(Icons.Rounded.ArrowUpward, "Send") }
+            })
     }
 }
 
@@ -406,7 +233,7 @@ fun ChatBubble(message: AiChatMessage) {
                     Text(
                         text = "Hearth AI",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -438,7 +265,7 @@ fun GeneratingIndicator() {
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Hearth Neural AI is streaming response...",
+            text = "Responding…",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary
         )

@@ -8,11 +8,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
@@ -39,6 +41,7 @@ data class ServiceControlItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpacesScreen(
+    tools: @Composable () -> Unit = {},
     services: List<ServiceControlItem> = emptyList(),
     templates: List<AppTemplate> = PresetAppTemplates.defaultTemplates,
     isServerRunning: Boolean = false,
@@ -53,44 +56,19 @@ fun SpacesScreen(
     onToggleService: (String, Boolean) -> Unit = { _, _ -> },
     onToggleTemplate: (String) -> Unit = {}
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Service Spaces",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "Hearth dashboard service status",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        }
-    ) { innerPadding ->
+    Box {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // HERO HEARTH SERVER ENGINE TOGGLE CARD AT THE TOP OF SPACES
             item {
                 HearthServerEngineCard(
+                    compact = true,
                     isServerRunning = isServerRunning,
                     deviceIp = deviceIp,
                     port = port,
@@ -106,12 +84,19 @@ fun SpacesScreen(
 
             item {
                 Text(
-                    text = "CORE DAEMONS & SERVICE TOGGLES",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    text = "Active services",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.primary
                 )
             }
 
+            item {
+                ListItem(modifier = Modifier.clip(RoundedCornerShape(18.dp)), headlineContent = { Text("Hearth DB") },
+                    supportingContent = { Text("Local document store · Dashboard API") },
+                    leadingContent = { Icon(Icons.Rounded.Storage, null) },
+                    trailingContent = { Text(if (isServerRunning) "Running" else "Stopped",
+                        color = if (isServerRunning) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary) })
+            }
             items(services) { service ->
                 ServiceCard(
                     service = service,
@@ -122,34 +107,16 @@ fun SpacesScreen(
             item {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "1-TAP DEPLOYMENT TEMPLATES GRID",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    text = "Available templates",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.primary
                 )
             }
 
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    templates.chunked(2).forEach { rowTemplates ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            rowTemplates.forEach { template ->
-                                Box(modifier = Modifier.weight(1f)) {
-                                    SpacesTemplateCard(
-                                        template = template,
-                                        onToggle = { onToggleTemplate(template.id) }
-                                    )
-                                }
-                            }
-                            if (rowTemplates.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
+            items(templates) { template ->
+                SpacesTemplateCard(template) { onToggleTemplate(template.id) }
             }
+            item { tools() }
         }
     }
 }
@@ -188,7 +155,7 @@ fun ServiceCard(
                     Text(
                         text = service.name,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.onSurface
@@ -240,10 +207,10 @@ fun SpacesTemplateCard(
                     Text(
                         text = template.name,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.Bold
                         ),
-                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Surface(
@@ -253,7 +220,7 @@ fun SpacesTemplateCard(
                         Text(
                             text = if (isInstalled) "RUNNING" else if (isUnavailable) "UNAVAILABLE" else "OFF",
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                             color = if (isInstalled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.secondary
                         )
                     }
@@ -267,6 +234,7 @@ fun SpacesTemplateCard(
                 )
             }
 
+            if (isUnavailable) return@Column
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
@@ -274,7 +242,7 @@ fun SpacesTemplateCard(
                 enabled = !isUnavailable,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(32.dp),
+                    .heightIn(min = 48.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isInstalled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,

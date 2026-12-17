@@ -38,101 +38,36 @@ fun PulseScreen(
     storageUsedGb: Float = -1f,
     storageTotalGb: Float = -1f,
     thermalState: BatteryThermalState = BatteryThermalState(),
+    uptimeMs: Long = 0L,
+    serverRunning: Boolean = false,
     processes: List<ProcessItem> = emptyList(),
     onKillProcess: (Int) -> Unit = {}
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "System Pulse",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                        Text(
-                            text = "Supervisor Metrics & Process Monitoring",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            val missing = "Unavailable"
+            val metrics = listOf(
+                "CPU" to if (cpuPercent >= 0) "$cpuPercent%" else missing,
+                "RAM" to if (ramUsedGb >= 0) "%.1f / %.1f GB".format(ramUsedGb,ramTotalGb) else missing,
+                "Storage used" to if (storageUsedGb >= 0) "%.1f / %.1f GB".format(storageUsedGb,storageTotalGb) else missing,
+                "Temperature" to if (thermalState.temperatureCelsius >= 0) "%.1f°C".format(thermalState.temperatureCelsius) else missing,
+                "Battery" to if (thermalState.batteryLevel >= 0) "${thermalState.batteryLevel}%" else missing,
+                "Device uptime" to if (uptimeMs > 0) "${uptimeMs/3600000}h ${uptimeMs/60000%60}m" else missing
             )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(vertical = 12.dp)
-        ) {
-            item {
-                // Metric Cards Grid
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        MetricCard(
-                            modifier = Modifier.weight(1f),
-                            title = "CPU Utilization",
-                            value = if (cpuPercent >= 0f) "${cpuPercent}%" else "Unavailable",
-                            subtitle = "CPU utilization API unavailable",
-                            progress = if (cpuPercent >= 0f) (cpuPercent / 100f).coerceIn(0f, 1f) else 0f,
-                            icon = Icons.Rounded.Memory
-                        )
-                        MetricCard(
-                            modifier = Modifier.weight(1f),
-                            title = "RAM Memory",
-                            value = if (ramUsedGb >= 0f) "${ramUsedGb} GB" else "Unavailable",
-                            subtitle = if (ramTotalGb >= 0f) "of ${ramTotalGb} GB" else "Memory telemetry unavailable",
-                            progress = if (ramTotalGb > 0f) (ramUsedGb / ramTotalGb).coerceIn(0f, 1f) else 0f,
-                            icon = Icons.Rounded.PieChart
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        MetricCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Storage Space",
-                            value = if (storageUsedGb >= 0f) "${storageUsedGb} GB" else "Unavailable",
-                            subtitle = if (storageTotalGb >= 0f) "of ${storageTotalGb} GB" else "Storage telemetry unavailable",
-                            progress = if (storageTotalGb > 0f) (storageUsedGb / storageTotalGb).coerceIn(0f, 1f) else 0f,
-                            icon = Icons.Rounded.SdCard
-                        )
-                        MetricCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Thermal Sentry",
-                            value = if (thermalState.temperatureCelsius >= 0f) "${thermalState.temperatureCelsius}°C" else "Unavailable",
-                            subtitle = if (thermalState.batteryLevel >= 0) "Battery: ${thermalState.batteryLevel}%" else "Battery telemetry unavailable",
-                            progress = if (thermalState.temperatureCelsius >= 0f) (thermalState.temperatureCelsius / 60.0f).coerceIn(0f, 1f) else 0f,
-                            icon = Icons.Rounded.Thermostat
-                        )
+            Surface(shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
+                Column {
+                    metrics.forEach { (key, value) ->
+                        ListItem(headlineContent = { Text(key) }, trailingContent = { Text(value, style = MaterialTheme.typography.bodyMedium) })
                     }
                 }
             }
-
-            item {
-                Text(
-                    text = "ACTIVE PROCESSES",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-
+        }
+        item {
+            Text("Diagnostics", style = MaterialTheme.typography.titleLarge)
+            ListItem(modifier = Modifier.padding(vertical = 12.dp), headlineContent = { Text("Local HTTP server") },
+                trailingContent = { Text(if (serverRunning) "Running" else "Stopped") })
+            Text("Process telemetry", style = MaterialTheme.typography.titleMedium)
+        }
             if (processes.isEmpty()) {
                 item {
                     Text(
@@ -159,7 +94,7 @@ fun PulseScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = proc.name,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)
                                 )
                                 Surface(
                                     shape = CircleShape,
@@ -192,73 +127,3 @@ fun PulseScreen(
             }
         }
     }
-}
-
-@Composable
-fun MetricCard(
-    modifier: Modifier = Modifier,
-    title: String,
-    value: String,
-    subtitle: String,
-    progress: Float,
-    icon: ImageVector
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        tonalElevation = 1.dp
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun PulseScreenPreview() {
-    HearthTheme {
-        PulseScreen()
-    }
-}

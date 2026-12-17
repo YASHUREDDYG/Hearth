@@ -1,5 +1,8 @@
 package app.hearth.ui.screens
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -48,40 +51,12 @@ fun VaultScreen(
     onGenerateSecret: () -> Unit = {}
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabTitles = listOf("Hearth Database", "Local Snapshots", "Deployments")
-
-    Scaffold(
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = "Vault & Embedded Database",
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                            Text(
-                                text = "On-Device Firebase Alternative & System Snapshots",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background
-                    )
-                )
-
+    val tabTitles = listOf("Hearth DB", "Snapshots")
+    Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0,0,0,0), topBar = {
+            Column {
                 TabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    containerColor = MaterialTheme.colorScheme.background,
+                    selectedTabIndex = selectedTabIndex.coerceAtMost(1),
+                    containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.primary
                 ) {
                     tabTitles.forEachIndexed { index, title ->
@@ -99,9 +74,9 @@ fun VaultScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 16.dp)
         ) {
+            if (selectedTabIndex == 2) TextButton(onClick = { selectedTabIndex = 0 }) { Text("Return to database") }
             when (selectedTabIndex) {
                 0 -> HearthDatabaseTab(
                     collections = collections,
@@ -111,6 +86,7 @@ fun VaultScreen(
                     sessionPin = sessionPin,
                     onGetCollectionDocs = onGetCollectionDocs,
                     onInsertDocument = onInsertDocument,
+                    onDeployInfo = { selectedTabIndex = 2 },
                     onDeleteDocument = onDeleteDocument
                 )
                 1 -> SnapshotVaultTab(
@@ -139,151 +115,102 @@ fun HearthDatabaseTab(
     sessionPin: String,
     onGetCollectionDocs: (String) -> List<String>,
     onInsertDocument: (String, String) -> Unit,
-    onDeleteDocument: (String, String) -> Unit
+    onDeleteDocument: (String, String) -> Unit,
+    onDeployInfo: () -> Unit = {}
 ) {
-    var selectedCollection by remember { mutableStateOf(collections.firstOrNull() ?: "devices") }
-    var newCollectionInput by remember { mutableStateOf("devices") }
-    var newJsonInput by remember { mutableStateOf("""{"name":"New Node","type":"iot"}""") }
+    var selectedCollection by remember { mutableStateOf(collections.firstOrNull().orEmpty()) }
+    var newCollectionInput by remember { mutableStateOf("") }
+    var newJsonInput by remember { mutableStateOf("") }
     var currentDocs by remember { mutableStateOf(emptyList<String>()) }
-
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var deleteId by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf("") }
     LaunchedEffect(selectedCollection, collections, totalDocCount) {
-        currentDocs = onGetCollectionDocs(selectedCollection)
+        if (selectedCollection.isEmpty()) selectedCollection = collections.firstOrNull().orEmpty()
+        currentDocs = if (selectedCollection.isBlank()) emptyList() else withContext(Dispatchers.IO) { onGetCollectionDocs(selectedCollection) }
     }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(vertical = 16.dp, horizontal = 0.dp)
-    ) {
-        // OVERVIEW HERO CARD
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Rounded.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(
-                                text = "Hearth REST Database (Firebase Alt)",
-                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-                            )
-                        }
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                            Text(
-                                text = "$totalDocCount Docs",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "REST Endpoint: http://$deviceIp:$port/api/db/:collection",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                                text = sessionPin,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
+    if (editing) AlertDialog(
+        onDismissRequest = { if (!busy) editing = false },
+        title = { Text("Add document") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(newCollectionInput, { newCollectionInput = it }, label = { Text("Collection name") }, singleLine = true)
+                OutlinedTextField(newJsonInput, { newJsonInput = it }, label = { Text("JSON object") }, minLines = 2, maxLines = 5)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
-        }
-
-        // COLLECTION SELECTOR CHIPS
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "DATABASE COLLECTIONS",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(collections) { col ->
-                        FilterChip(
-                            selected = selectedCollection == col,
-                            onClick = {
-                                selectedCollection = col
-                                currentDocs = onGetCollectionDocs(col)
-                            },
-                            label = { Text(col, style = MaterialTheme.typography.labelMedium) },
-                            shape = CircleShape
-                        )
-                    }
-                }
-            }
-        }
-
-        // DOCUMENT CREATOR CARD
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "Insert Document to Collection",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedTextField(
-                        value = newCollectionInput,
-                        onValueChange = { newCollectionInput = it },
-                        label = { Text("Collection Name") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedTextField(
-                        value = newJsonInput,
-                        onValueChange = { newJsonInput = it },
-                        label = { Text("Document JSON Payload") },
-                        modifier = Modifier.fillMaxWidth(),
-                        maxLines = 3
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Button(
-                        onClick = {
-                            if (newCollectionInput.isNotBlank() && newJsonInput.isNotBlank()) {
-                                onInsertDocument(newCollectionInput.trim(), newJsonInput.trim())
-                                selectedCollection = newCollectionInput.trim()
-                                currentDocs = onGetCollectionDocs(selectedCollection)
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                val name = newCollectionInput.trim()
+                val json = newJsonInput.trim()
+                if (!name.matches(Regex("[A-Za-z0-9_-]{1,64}"))) error = "Use 1–64 letters, numbers, underscores or hyphens."
+                else if (runCatching { org.json.JSONObject(json) }.isFailure) error = "Enter a JSON object."
+                else {
+                    busy = true
+                    scope.launch {
+                        try {
+                            val (before, after) = withContext(Dispatchers.IO) {
+                                val previous = onGetCollectionDocs(name)
+                                onInsertDocument(name, json)
+                                previous to onGetCollectionDocs(name)
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = CircleShape
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Insert Document")
+                            if (before == after) error = "No change detected. Check the document ID and try again."
+                            else {
+                                selectedCollection = name
+                                currentDocs = after
+                                newJsonInput = ""
+                                editing = false
+                            }
+                        } finally { busy = false }
                     }
+                }
+            }) { Text("Insert") }
+        }, dismissButton = { TextButton(enabled = !busy, onClick = { editing = false }) { Text("Cancel") } })
+    deleteId?.let { id ->
+        AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Delete document?") },
+            text = { Text("$selectedCollection / $id") },
+            confirmButton = { TextButton(onClick = {
+                val collection = selectedCollection
+                scope.launch {
+                    val records = withContext(Dispatchers.IO) {
+                        onDeleteDocument(collection, id)
+                        onGetCollectionDocs(collection)
+                    }
+                    if (collection == selectedCollection) currentDocs = records
+                }
+                deleteId = null
+            }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Cancel") } })
+    }
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(vertical = 16.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Collections", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                FilledTonalButton(onClick = { newCollectionInput = selectedCollection; error = ""; editing = true }) {
+                    Text("+ Add document")
                 }
             }
         }
-
-        // DOCUMENTS INSPECTOR HEADER
+        if (collections.isEmpty()) item { Text("No collections yet") }
+        items(collections) { name ->
+            Surface(onClick = { selectedCollection = name }, shape = RoundedCornerShape(18.dp),
+                color = if (selectedCollection == name) MaterialTheme.colorScheme.primaryContainer else Color.White) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.TableRows, null)
+                    Text(name, Modifier.weight(1f).padding(horizontal = 12.dp))
+                    Icon(Icons.Rounded.ChevronRight, null)
+                }
+            }
+        }
+        if (selectedCollection.isEmpty()) item { TextButton(onClick = onDeployInfo) { Text("Deployment unavailable · Details") } }
+        if (selectedCollection.isEmpty()) return@LazyColumn
+        // Documents inSPECTOR HEADER
         item {
             Text(
-                text = "DOCUMENTS IN '$selectedCollection' (${currentDocs.size})",
+                text = "Documents in '$selectedCollection' (${currentDocs.size})",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary
             )
@@ -300,8 +227,7 @@ fun HearthDatabaseTab(
         } else {
             items(currentDocs) { docJson ->
                 val docId = remember(docJson) {
-                    val pattern = """"id"\s*:\s*"([^"]*)"""".toRegex()
-                    pattern.find(docJson)?.groupValues?.get(1) ?: "unknown"
+                    runCatching { org.json.JSONObject(docJson).optString("id") }.getOrDefault("")
                 }
 
                 Surface(
@@ -317,17 +243,16 @@ fun HearthDatabaseTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Doc ID: $docId",
+                                modifier = Modifier.weight(1f),
+                                text = "ID: $docId",
                                 style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
 
                             IconButton(
-                                onClick = {
-                                    onDeleteDocument(selectedCollection, docId)
-                                    currentDocs = onGetCollectionDocs(selectedCollection)
-                                },
-                                modifier = Modifier.size(24.dp)
+                                onClick = { deleteId = docId },
+                                enabled = docId.isNotBlank(),
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                             }
@@ -336,8 +261,8 @@ fun HearthDatabaseTab(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = docJson,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                            text = remember(docJson) { runCatching { org.json.JSONObject(docJson).toString(2) }.getOrDefault(docJson) },
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -345,8 +270,10 @@ fun HearthDatabaseTab(
             }
         }
 
-        // REST API CODE SNIPPET CARD
         item {
+            var showApi by remember { mutableStateOf(false) }
+            TextButton(onClick = { showApi = !showApi }) { Text(if (showApi) "Hide API example" else "Show API example") }
+            if (showApi)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
@@ -362,12 +289,13 @@ fun HearthDatabaseTab(
 
                     Text(
                         text = "Fetch Collection (JS):\nfetch('http://$deviceIp:$port/api/db/$selectedCollection', {\n  headers: { 'X-Hearth-Auth': 'YOUR_SESSION_TOKEN' }\n}).then(r => r.json()).then(console.log);",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
+        item { TextButton(onClick = onDeployInfo) { Text("Deployment unavailable · Details") } }
     }
 }
 
@@ -378,6 +306,13 @@ fun SnapshotVaultTab(
     onRestoreSnapshot: (String) -> Unit,
     onDeleteSnapshot: (String) -> Unit
 ) {
+    var deleteSnapshot by remember { mutableStateOf<String?>(null) }
+    deleteSnapshot?.let { id ->
+        AlertDialog(onDismissRequest = { deleteSnapshot = null }, title = { Text("Delete snapshot?") },
+            text = { Text("This local copy cannot be recovered.") },
+            confirmButton = { TextButton(onClick = { deleteSnapshot = null; onDeleteSnapshot(id) }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleteSnapshot = null }) { Text("Cancel") } })
+    }
     var restoreConfirmationId by remember { mutableStateOf<String?>(null) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -391,32 +326,10 @@ fun SnapshotVaultTab(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Create local data snapshot",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "Back up Hearth's local JSON database.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-
-                    Button(
-                        onClick = onCreateSnapshot,
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Snapshot")
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Back up the local Hearth database.", style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = onCreateSnapshot, modifier = Modifier.fillMaxWidth()) {
+                        Text("Create snapshot")
                     }
                 }
             }
@@ -450,22 +363,8 @@ fun SnapshotVaultTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = snap.name,
-                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Text(
-                                    text = snap.target.name,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
+                        Text(snap.name, style = MaterialTheme.typography.titleSmall)
+                        Text(snap.target.name.replace('_', ' '), style = MaterialTheme.typography.bodySmall)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Size: $sizeLabel • Status: ${snap.status}",
@@ -478,7 +377,7 @@ fun SnapshotVaultTab(
                         IconButton(onClick = { restoreConfirmationId = snap.id }) {
                             Icon(Icons.Rounded.Restore, contentDescription = "Restore", tint = MaterialTheme.colorScheme.primary)
                         }
-                        IconButton(onClick = { onDeleteSnapshot(snap.id) }) {
+                        IconButton(onClick = { deleteSnapshot = snap.id }) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -528,32 +427,13 @@ fun GitHubWebhooksTab(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Deployment integration unavailable",
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("No repository build runner or webhook receiver is installed. This screen cannot deploy a site.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
-                            onClick = {},
-                            enabled = false,
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
-                            Icon(Icons.Rounded.Publish, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Trigger Deploy")
-                        }
-
-                        OutlinedButton(
-                            onClick = {},
-                            enabled = false,
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
-                            Text("New Secret")
-                        }
-                    }
                 }
             }
         }

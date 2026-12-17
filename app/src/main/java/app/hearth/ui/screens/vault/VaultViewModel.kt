@@ -42,7 +42,7 @@ class VaultViewModel @Inject constructor(
     val sessionPin: String get() = "Sign in on the dashboard to obtain a session token."
 
     init {
-        refreshDbState()
+        viewModelScope.launch(Dispatchers.IO) { refreshDbState() }
     }
 
     fun refreshDbState() {
@@ -94,6 +94,7 @@ class VaultViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 snapshotManager.restoreSnapshot(snapshotId)
+                refreshDbState()
             } catch (e: Throwable) {
                 e.printStackTrace()
             }

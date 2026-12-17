@@ -34,30 +34,12 @@ private val LightColorScheme = lightColorScheme(
     onSurface = HearthTextPrimary,
     surfaceVariant = HearthSurfaceVariant,
     onSurfaceVariant = HearthTextSecondary,
-    outline = HearthBorder
-)
-
-private val DarkColorScheme = lightColorScheme(
-    primary = HearthPrimary,
-    onPrimary = HearthSurface,
-    primaryContainer = HearthPrimaryContainer,
-    onPrimaryContainer = HearthOnPrimaryContainer,
-    secondary = HearthTextSecondary,
-    onSecondary = HearthSurface,
-    secondaryContainer = HearthSurfaceVariant,
-    onSecondaryContainer = HearthTextPrimary,
-    tertiary = HearthSuccess,
-    onTertiary = HearthSurface,
-    error = HearthError,
-    onError = HearthSurface,
-    errorContainer = HearthErrorContainer,
-    onErrorContainer = HearthOnErrorContainer,
-    background = HearthBackground,
-    onBackground = HearthTextPrimary,
-    surface = HearthSurface,
-    onSurface = HearthTextPrimary,
-    surfaceVariant = HearthSurfaceVariant,
-    onSurfaceVariant = HearthTextSecondary,
+    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFFF7F5F0),
+    surfaceContainerLowest = HearthSurface,
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFFF5F2EC),
+    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFFFAF7F2),
+    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFFEDE9E1),
+    outlineVariant = androidx.compose.ui.graphics.Color(0xFFE8E4DC),
     outline = HearthBorder
 )
 

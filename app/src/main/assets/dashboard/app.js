@@ -102,11 +102,16 @@
     }
   }
   setInterval(() => { if (state.activeView === 'ai') refreshModels(); }, 2000);
+  const networkForm = document.getElementById('network-ai-form');
+  let editingNetwork = false;
+  networkForm?.addEventListener('input', () => { editingNetwork = true; });
   async function refreshNetworkAi() {
+    if (editingNetwork) return;
     if (!state.token) return;
     try {
       const response = await secureFetch('/api/ai/network');
       const data = await response.json();
+      if (editingNetwork || !response.ok) return;
       document.getElementById('network-ai-enabled').checked = Boolean(data.enabled);
       document.getElementById('network-ai-endpoint').value = data.endpoint || '';
       document.getElementById('network-ai-model').value = data.model || '';
@@ -127,6 +132,8 @@
       })});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not save network AI settings');
+      editingNetwork = false;
+      await refreshNetworkAi();
       status.textContent = result.enabled ? 'Network AI enabled' : 'Local AI mode enabled';
       document.getElementById('network-ai-key').value = '';
     } catch (error) { status.textContent = error.message; }
@@ -169,8 +176,19 @@
     button.disabled = true;
     answer.textContent = 'Generating…';
     try {
-      const response = await secureFetch('/api/ai/chat', {method: 'POST', body: JSON.stringify({prompt: document.getElementById('local-prompt').value})});
-      const result = await response.json();
+      const prompt = document.getElementById('local-prompt').value;
+      const ask = async confirmed => {
+        const response = await secureFetch('/api/ai/chat', {method: 'POST', body: JSON.stringify({prompt, confirmed})});
+        return response.json();
+      };
+      let result = await ask();
+      if (result.confirm) {
+        if (!window.confirm(result.label + '?')) {
+          answer.textContent = 'Cancelled. No changes made.';
+          return;
+        }
+        result = await ask(result.confirm);
+      }
       answer.textContent = result.answer || result.error || 'Request failed.';
     } catch { answer.textContent = 'Could not connect to Hearth.'; }
     finally {
@@ -236,6 +254,8 @@
 
   logoutBtn?.addEventListener('click', () => {
     localStorage.removeItem('hearth_session_token');
+    editingNetwork = false;
+    networkForm?.reset();
     state.token = '';
     showLoginOverlay();
   });
@@ -250,6 +270,10 @@
 
   function switchView(viewId) {
     state.activeView = viewId;
+    if (viewId === 'ai') {
+      refreshModels();
+      refreshNetworkAi();
+    }
 
     views.forEach(v => {
       if (v.id === viewId) {

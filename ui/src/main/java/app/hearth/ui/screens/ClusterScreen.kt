@@ -38,38 +38,7 @@ fun ClusterScreen(
     var showPairDialog by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Cluster Mesh",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                        Text(
-                            text = if (nodes.isEmpty()) "Cluster discovery and task offload are not configured" else "${nodes.size} paired nodes",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onDiscoverNodes, enabled = false) {
-                        Icon(
-                            imageVector = Icons.Rounded.Sync,
-                            contentDescription = "mDNS Scan",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
+        contentWindowInsets = WindowInsets(0,0,0,0),
         floatingActionButton = {
             if (nodes.isNotEmpty()) {
                 ExtendedFloatingActionButton(
@@ -142,7 +111,7 @@ fun ClusterScreen(
                         Column {
                             Text(
                                 text = task.name,
-                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)
                             )
                             Text(
                                 text = "Target: ${task.targetNodeId} • Status: ${task.status}",
@@ -201,7 +170,7 @@ fun ClusterNodeCard(
                     Column {
                         Text(
                             text = node.name,
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)
                         )
                         Text(
                             text = "${node.ipAddress} • ${node.role.name}",
@@ -236,7 +205,7 @@ fun ClusterNodeCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onOffload,
-                        modifier = Modifier.height(32.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                     ) {
@@ -245,7 +214,7 @@ fun ClusterNodeCard(
 
                     OutlinedButton(
                         onClick = onMigrate,
-                        modifier = Modifier.height(32.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                     ) {
@@ -263,11 +232,11 @@ fun PairPhoneDialog(
     onPair: (String) -> Unit
 ) {
     var deviceName by remember { mutableStateOf("") }
-    var pairingCode by remember { mutableStateOf("482-901") }
+    var pairingCode by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pair Cluster Phone", style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif)) },
+        title = { Text("Pair Cluster Phone", style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.SansSerif)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Enter the device name and pairing code generated on the cluster node:")

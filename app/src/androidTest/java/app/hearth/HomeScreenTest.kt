@@ -1,6 +1,6 @@
 package app.hearth
 
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,157 +24,84 @@ class HomeScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    @Test
-    fun testAdminModeRendering() {
+    private fun launchHome(running: Boolean = false, navigate: (String) -> Unit = {},
+        change: (Boolean) -> Unit = {}, snapshot: () -> Unit = {}, toggle: (String) -> Unit = {}) {
+        val role = androidx.compose.runtime.mutableStateOf(UserRole.ADMIN)
         composeTestRule.setContent {
             HearthTheme {
                 HomeScreenContent(
-                    userRole = UserRole.ADMIN,
-                    batteryState = BatteryThermalState(
-                        batteryLevel = 80,
-                        temperatureCelsius = 30.0f,
-                        safetyStatus = SafetyStatus.NORMAL
-                    ),
-                    templates = listOf(
-                        AppTemplate(
-                            id = "pihole-alt",
-                            name = "Pi-hole DNS",
-                            category = "DNS",
-                            description = "Ad blocking",
-                            iconName = "dns",
-                            status = TemplateStatus.AVAILABLE,
-                            port = 8053,
-                            memoryMb = 128
-                        )
-                    ),
-                    snapshots = emptyList(),
-                    onToggleUserRole = {},
-                    onToggleTemplate = {},
-                    onCreateSnapshot = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("Admin Dashboard").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Smart Battery & Thermal Sentry").assertIsDisplayed()
-        composeTestRule.onNodeWithText("One-Tap Spaces & App Templates").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Scheduled Snapshot Vault").assertIsDisplayed()
-    }
-
-    @Test
-    fun testFamilyModeRendering() {
-        composeTestRule.setContent {
-            HearthTheme {
-                HomeScreenContent(
-                    userRole = UserRole.FAMILY,
-                    batteryState = BatteryThermalState(),
-                    templates = emptyList(),
-                    snapshots = emptyList(),
-                    onToggleUserRole = {},
-                    onToggleTemplate = {},
-                    onCreateSnapshot = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("Family Home").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Hearth Hub Online").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Home Services").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Media Player").assertIsDisplayed()
-    }
-
-    @Test
-    fun testModeSwitchingInteraction() {
-        var currentRole = UserRole.ADMIN
-        composeTestRule.setContent {
-            HearthTheme {
-                HomeScreenContent(
-                    userRole = currentRole,
-                    batteryState = BatteryThermalState(),
-                    templates = emptyList(),
-                    snapshots = emptyList(),
-                    onToggleUserRole = {
-                        currentRole = if (currentRole == UserRole.ADMIN) UserRole.FAMILY else UserRole.ADMIN
-                    },
-                    onToggleTemplate = {},
-                    onCreateSnapshot = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("Admin").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Admin").performClick()
-        assertEquals(UserRole.FAMILY, currentRole)
-    }
-
-    @Test
-    fun testButtonInteractions() {
-        var snapshotCreated = false
-        var templateToggled: String? = null
-
-        composeTestRule.setContent {
-            HearthTheme {
-                HomeScreenContent(
-                    userRole = UserRole.ADMIN,
-                    batteryState = BatteryThermalState(),
-                    templates = listOf(
-                        AppTemplate(
-                            id = "pihole-alt",
-                            name = "Pi-hole DNS",
-                            category = "DNS",
-                            description = "Ad blocking",
-                            iconName = "dns",
-                            status = TemplateStatus.AVAILABLE,
-                            port = 8053,
-                            memoryMb = 128
-                        )
-                    ),
-                    snapshots = emptyList(),
-                    onToggleUserRole = {},
-                    onToggleTemplate = { templateToggled = it },
-                    onCreateSnapshot = { snapshotCreated = true }
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("1-Tap Deploy").performClick()
-        assertEquals("pihole-alt", templateToggled)
-
-        composeTestRule.onNodeWithText("Create Instant System Snapshot").performClick()
-        assertTrue(snapshotCreated)
-    }
-
-    @Test
-    fun testNetworkDiagnosticsDialogInteraction() {
-        composeTestRule.setContent {
-            HearthTheme {
-                HomeScreenContent(
-                    userRole = UserRole.ADMIN,
+                    userRole = role.value,
                     batteryState = BatteryThermalState(),
                     telemetry = app.hearth.core.telemetry.SystemTelemetry(deviceIp = "192.168.1.100"),
-                    isServerRunning = true,
+                    isServerRunning = running,
                     sessionPin = "123456",
-                    port = 8080,
-                    templates = emptyList(),
+                    templates = listOf(AppTemplate(id = "example", name = "Example", category = "Test",
+                        description = "Test", iconName = "dns", status = TemplateStatus.AVAILABLE, port = 8053, memoryMb = 128)),
                     snapshots = emptyList(),
-                    onToggleUserRole = {},
-                    onToggleTemplate = {},
-                    onCreateSnapshot = {}
+                    navigate = navigate,
+                    onToggleUserRole = { role.value = if (role.value == UserRole.ADMIN) UserRole.FAMILY else UserRole.ADMIN },
+                    onToggleServer = change, onToggleTemplate = toggle, onCreateSnapshot = snapshot
                 )
             }
         }
+    }
 
-        composeTestRule.onNodeWithText("🔍 Network Connection Diagnostics").assertIsDisplayed()
-        composeTestRule.onNodeWithText("🔍 Network Connection Diagnostics").performClick()
+    @Test fun stoppedHomeAndShortcuts() {
+        var target = ""
+        var start = false
+        launchHome(navigate = { target = it }, change = { start = it })
+        composeTestRule.onNodeWithText("Server stopped").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Session PIN").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Start server").performClick()
+        assertTrue(start)
+        listOf("Hearth DB" to "vault", "AI Assistant" to "ai", "View all" to "pulse").forEach { (label, route) ->
+            composeTestRule.onNodeWithText(label).performScrollTo().performClick()
+            assertEquals(route, target)
+        }
+    }
 
-        composeTestRule.onNodeWithText("Network Connection Diagnostics").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Bound to 0.0.0.0:8080").assertIsDisplayed()
+    @Test fun familyCanReturnToAdmin() {
+        launchHome()
+        composeTestRule.onNodeWithText("Family").performClick()
+        composeTestRule.onNodeWithText("Welcome home").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Start server").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Admin").performClick()
+        composeTestRule.onNodeWithText("Start server").assertIsDisplayed()
+    }
+
+    @Test fun pinAndDiagnostics() {
+        launchHome(true)
         composeTestRule.onNodeWithText("http://192.168.1.100:8080").assertIsDisplayed()
-        composeTestRule.onNodeWithText("http://192.168.43.1:8080").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Hotspot Method (Recommended)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Global Tunnel Method").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Router AP Isolation").assertIsDisplayed()
+        composeTestRule.onNodeWithText("123456").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Show PIN").performClick()
+        composeTestRule.onNodeWithText("123456").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Hide PIN").performClick()
+        composeTestRule.onNodeWithContentDescription("Network diagnostics").performClick()
+        composeTestRule.onNodeWithText("Server running on port 8080").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Close").performClick()
+    }
 
-        composeTestRule.onNodeWithText("Close Diagnostics").performClick()
+    @Test fun stopNeedsConfirmation() {
+        var running = true
+        launchHome(true, change = { running = it })
+        composeTestRule.onNodeWithText("Stop server").performClick()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        assertTrue(running)
+        composeTestRule.onNodeWithText("Stop server").performClick()
+        composeTestRule.onNode(hasText("Stop server") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(false, running)
+    }
+
+    @Test fun templatesAndSnapshots() {
+        var created = false
+        var selected = ""
+        launchHome(snapshot = { created = true }, toggle = { selected = it })
+        val list = composeTestRule.onAllNodes(hasScrollToIndexAction()).onFirst()
+        list.performScrollToNode(hasText("1-Tap Deploy"))
+        composeTestRule.onNodeWithText("1-Tap Deploy").performClick()
+        assertEquals("example", selected)
+        list.performScrollToNode(hasText("Create snapshot"))
+        composeTestRule.onNodeWithText("Create snapshot").performClick()
+        assertTrue(created)
     }
 }

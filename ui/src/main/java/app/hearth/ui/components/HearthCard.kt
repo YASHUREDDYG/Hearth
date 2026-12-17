@@ -14,8 +14,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun HearthCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
+    containerColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = .82f),
+    borderColor: Color = Color.White.copy(alpha = .85f),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -25,7 +25,7 @@ fun HearthCard(
             containerColor = containerColor
         ),
         border = BorderStroke(1.dp, borderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp, pressedElevation = 3.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         content = content
     )
 }

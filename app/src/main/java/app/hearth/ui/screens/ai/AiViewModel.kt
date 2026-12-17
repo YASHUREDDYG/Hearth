@@ -21,8 +21,12 @@ class AiViewModel @Inject constructor(
     val activeModel: StateFlow<AiModelInfo> = aiEngine.activeModel
     val availableModels: StateFlow<List<AiModelInfo>> = aiEngine.availableModels
 
+    val networkEnabled = aiEngine.networkEnabled
+    val webLookup = aiEngine.internetKnowledgeEnabled
+    fun setWebLookup(enabled: Boolean) = aiEngine.setInternetKnowledge(enabled)
+
     val progress = aiEngine.downloadProgress.asStateFlow()
-    private val _messages = MutableStateFlow<List<AiChatMessage>>(emptyList())
+    private val _messages = MutableStateFlow(aiEngine.chatHistory.value)
     fun download() {
         viewModelScope.launch {
             try { aiEngine.downloadModel(activeModel.value.id).collect {} }
@@ -39,14 +43,13 @@ class AiViewModel @Inject constructor(
     fun selectModel(modelId: String) {
         try {
             aiEngine.selectModel(modelId)
-            _messages.value = emptyList()
         } catch (e: Throwable) {
             e.printStackTrace()
         }
     }
 
-    fun sendMessage(userText: String) {
-        if (userText.isBlank()) return
+    fun sendMessage(userText: String, confirmed: String? = null) {
+        if (_isGenerating.value || userText.isBlank()) return
         val trimmed = userText.trim()
         try {
             val current = _messages.value.toMutableList()
@@ -59,7 +62,7 @@ class AiViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                aiEngine.sendChatMessage(trimmed).collect { response ->
+                aiEngine.sendChatMessage(trimmed, confirmed).collect { response ->
                     val current = _messages.value.toMutableList()
                     val last = current.lastOrNull()
                     if (last != null && last.role == AiRole.ASSISTANT) {

@@ -10,6 +10,7 @@ import app.hearth.core.privilege.PrivilegeManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -59,22 +60,68 @@ class HearthHttpServer @Inject constructor(
                 "/privileges" -> privilegeManager.summary()
                 "/telemetry" -> {
                     val t = telemetryManager.getLatestTelemetry()
-                    "Battery ${t.batteryLevel}%, temperature ${t.temperatureCelsius}°C, " +
+                    "Battery ${if (t.batteryLevel in 0..100) "${t.batteryLevel}%" else "unavailable"}, " +
+                        "temperature ${if (t.temperatureCelsius >= 0) "${t.temperatureCelsius}°C" else "unavailable"}, " +
+                        "uptime ${t.uptimeMs / 60000} min, " +
                         "RAM ${t.ramAvailableBytes / (1024 * 1024)} MB available, " +
                         "storage ${t.usableStorageBytes / (1024 * 1024)} MB available, IP ${t.deviceIp}."
                 }
                 "/diagnostics" -> "Diagnostics available: server=${if (isRunning) "running" else "stopped"}, " +
                     "root=${if (shellEngine.isRootAccessGranted()) "granted" else "not granted"}, " +
                     "website=${site.status.value}. Use the Terminal screen for an allow-listed command check."
-                "/database" -> "Database collections: ${databaseManager.getCollections().joinToString(", ").ifBlank { "none" }}."
+                "/address" -> {
+                    val ip = telemetryManager.getLatestTelemetry().deviceIp
+                    when {
+                        !isRunning -> "The server is stopped. Start it on Home to get the dashboard address."
+                        ip.startsWith("127.") || !android.util.Patterns.IP_ADDRESS.matcher(ip).matches() ->
+                            "No local network address available. Connect to Wi-Fi and check Home."
+                        else -> "Open http://$ip:$port on the same Wi-Fi. Reveal the session PIN on Home."
+                    }
+                }
+                "/snapshots" -> {
+                    val copies = actionSnapshots.snapshots.value
+                    "Snapshots: ${copies.size}. " + (copies.maxByOrNull { it.timestampMillis }?.let {
+                        "Latest: ${it.name} · ${it.status} · ${it.sizeBytes} bytes."
+                    } ?: "Create one in Tools → Vault → Snapshots.")
+                }
+                "/database" -> {
+                    val counts = databaseManager.documentCounts()
+                    val total = counts.values.sum()
+                    val readable = counts.keys.take(20).associateWith { databaseManager.getCollection(it).size }
+                    val details = readable.entries.joinToString { (name, loaded) ->
+                        val stored = counts.getValue(name)
+                        if (loaded == stored) "$name ($stored)" else "$name ($stored stored, $loaded readable)"
+                    }
+                    "Hearth DB: ${counts.size} collection${if (counts.size == 1) "" else "s"}, " +
+                        "$total stored document${if (total == 1) "" else "s"}. " +
+                        details.ifEmpty { "Open Hearth DB → Add document to get started." } +
+                        if (counts.size > 20) " … Open Vault for the full list." else ""
+                }
                 "/projects" -> "HearthDB projects: ${(projects?.list()?.joinToString(", ") { "${it.name} (${it.namespace})" } ?: "").ifBlank { "none" }}."
                 "/db-changes" -> "Database change feed currently contains ${databaseManager.changesSince(0).size} recent local changes."
                 "/website" -> "Website sharing is ${site.status.value}."
-                "/start-server" -> if (start()) "Hearth server started on port $port." else "Hearth server could not start."
-                "/stop-server" -> { stop(); "Hearth server stopped." }
+                "/start-server", "/stop-server" -> {
+                    val enable = action == "/start-server"
+                    if (isRunning == enable) {
+                        if (enable) "Hearth is already running on port $port." else "Hearth is already stopped."
+                    } else {
+                        if (enable) app.hearth.server.service.HearthServerService.startService(context)
+                        else app.hearth.server.service.HearthServerService.stopService(context)
+                        val confirmed = runBlocking {
+                            kotlinx.coroutines.withTimeoutOrNull(8000) {
+                                app.hearth.server.state.HearthServerState.serverState.first { it.isRunning == enable }
+                            }
+                        }
+                        when {
+                            confirmed == null || isRunning != enable -> "No confirmation received. Check Home → Network diagnostics."
+                            enable -> "Hearth server started on port $port."
+                            else -> "Hearth server stopped."
+                        }
+                    }
+                }
                 "/backup" -> {
                     val snapshot = actionSnapshots.createSnapshot()
-                    "Created local backup " + snapshot.name + " (" + snapshot.sizeBytes + " bytes)."
+                    "Snapshot ${snapshot.name}: ${snapshot.status} (${snapshot.sizeBytes} bytes)."
                 }
                 "/stop-site" -> { site.unshare(); "Website sharing stopped." }
                 "/start-ssh" -> if (sshServer?.startServer() == true) "SSH server started." else "SSH server unavailable: no SSH daemon is installed."
@@ -613,7 +660,12 @@ class HearthHttpServer @Inject constructor(
         val prompt = runCatching { JSONObject(request.body).getString("prompt") }.getOrNull()
         if (prompt.isNullOrBlank() || prompt.length > 2000) return jsonResponse(400, "Bad Request", "{}")
         return try {
-            val answer = ai.generate(prompt)
+            val action = app.hearth.ai.HearthQuestions.action(prompt)
+            val confirmation = JSONObject(request.body).optString("confirmed")
+            if (action != null && confirmation != action.command) {
+                return jsonResponse(200, "OK", JSONObject().put("confirm", action.command).put("label", action.label).toString())
+            }
+            val answer = ai.generate(prompt, confirmed = confirmation)
             jsonResponse(200, "OK", JSONObject().put("answer", answer).toString())
         } catch (e: Exception) {
             jsonResponse(503, "Unavailable", JSONObject().put("error", e.message).toString())

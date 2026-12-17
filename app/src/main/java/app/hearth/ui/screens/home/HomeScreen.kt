@@ -40,7 +40,7 @@ import java.util.Locale
 
 @Composable
 fun HomeScreen(
-    viewModel: HomeViewModel = hiltViewModel()
+    viewModel: HomeViewModel = hiltViewModel(), navigate: (String) -> Unit = {}
 ) {
     val userRole by viewModel.userRole.collectAsState()
     val batteryState by viewModel.batteryThermalState.collectAsState()
@@ -60,6 +60,7 @@ fun HomeScreen(
     val port = if (serverState.port != 0) serverState.port else viewModel.port
 
     HomeScreenContent(
+        navigate = navigate,
         userRole = userRole,
         batteryState = batteryState,
         telemetry = telemetry,
@@ -88,6 +89,7 @@ fun HomeScreen(
 @Composable
 fun HomeScreenContent(
     userRole: UserRole,
+    navigate: (String) -> Unit = {},
     batteryState: BatteryThermalState,
     telemetry: SystemTelemetry,
     isServerRunning: Boolean,
@@ -112,64 +114,23 @@ fun HomeScreenContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Mode Header & Single-Tap Switcher Pill
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (userRole == UserRole.ADMIN) "Admin Dashboard" else "Family Home",
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Row(Modifier.fillMaxWidth().padding(4.dp)) {
+                    listOf("Admin","Family").forEachIndexed { index, label ->
+                        val selected = (userRole == UserRole.ADMIN) == (index == 0)
+                        Surface(onClick = { if (!selected) onToggleUserRole() }, modifier = Modifier.weight(1f),
+                            shape = CircleShape, color = if (selected) Color.White else Color.Transparent,
+                            shadowElevation = if (selected) 2.dp else 0.dp) {
+                            Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                                Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                            }
+                        }
                     }
-                    Text(
-                        text = if (userRole == UserRole.ADMIN) "Infrastructure Node & Server Controller" else "Simplified Smart Home Portal",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
                 }
-
-                // Single-tap Admin vs Family Pill
-                FilterChip(
-                    selected = userRole == UserRole.ADMIN,
-                    onClick = onToggleUserRole,
-                    label = {
-                        Text(
-                            if (userRole == UserRole.ADMIN) "Admin Mode" else "Family Mode",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (userRole == UserRole.ADMIN) Icons.Rounded.AdminPanelSettings else Icons.Rounded.FamilyRestroom,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    shape = CircleShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = userRole == UserRole.ADMIN,
-                        borderColor = MaterialTheme.colorScheme.outline
-                    )
-                )
             }
         }
 
@@ -194,15 +155,27 @@ fun HomeScreenContent(
                 )
             }
 
-            // BENTO-GRID HARDWARE METRICS
             item {
-                Text(
-                    text = "HARDWARE METRICS",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf("Hearth DB" to "vault", "AI Assistant" to "ai").forEach { (label, route) ->
+                        Surface(onClick = { navigate(route) }, modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = .68f), border = androidx.compose.foundation.BorderStroke(1.dp, Color.White)) {
+                            Row(Modifier.heightIn(min = 64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (route == "ai") Icons.Rounded.AutoAwesome else Icons.Rounded.Storage, null,
+                                    Modifier.size(23.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text(label, Modifier.weight(1f).padding(start = 5.dp), style = MaterialTheme.typography.labelLarge)
+                                Icon(Icons.Rounded.ChevronRight, null, Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                }
             }
-
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Device health", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { navigate("pulse") }) { Text("View all") }
+                }
+            }
             item {
                 BentoHardwareGrid(
                     telemetry = telemetry,
@@ -231,13 +204,6 @@ fun HomeScreenContent(
                 FamilyWelcomeCard()
             }
 
-            item {
-                Text(
-                    text = "No media, smart-home, or family storage services are configured on this device yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
         }
     }
 }
@@ -252,118 +218,26 @@ fun BentoHardwareGrid(
     val ramUsedGb = if (hasRam) ((telemetry.ramTotalBytes - telemetry.ramAvailableBytes).coerceAtLeast(0L) / gib) else 0f
     val ramTotalGb = if (hasRam) telemetry.ramTotalBytes / gib else 0f
     val hasStorage = telemetry.totalStorageBytes > 0 && telemetry.usableStorageBytes >= 0
-    val storageUsedGb = if (hasStorage) ((telemetry.totalStorageBytes - telemetry.usableStorageBytes).coerceAtLeast(0L) / gib) else 0f
-    val storageTotalGb = if (hasStorage) telemetry.totalStorageBytes / gib else 0f
-    val uptimeSeconds = (telemetry.uptimeMs / 1000L).coerceAtLeast(0L)
-    val uptimeLabel = "${uptimeSeconds / 3600}h ${(uptimeSeconds % 3600) / 60}m"
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            BentoTile(
-                modifier = Modifier.weight(1f),
-                title = "Device Uptime",
-                value = uptimeLabel,
-                subtitle = "Since last restart",
-                icon = Icons.Rounded.Memory,
-                progress = 0f
-            )
-            BentoTile(
-                modifier = Modifier.weight(1f),
-                title = "RAM Memory",
-                value = if (hasRam) "%.1f GB".format(ramUsedGb) else "Unavailable",
-                subtitle = if (hasRam) "of %.1f GB total".format(ramTotalGb) else "Memory telemetry unavailable",
-                icon = Icons.Rounded.PieChart,
-                progress = if (hasRam && ramTotalGb > 0f) (ramUsedGb / ramTotalGb).coerceIn(0f, 1f) else 0f
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            BentoTile(
-                modifier = Modifier.weight(1f),
-                title = "Temperature",
-                value = if (batteryState.temperatureCelsius >= 0f) "%.1f°C".format(batteryState.temperatureCelsius) else "Unavailable",
-                subtitle = if (batteryState.temperatureCelsius < 0f) "Battery temperature unavailable" else "Hearth does not control CPU throttling",
-                icon = Icons.Rounded.Thermostat,
-                progress = if (batteryState.temperatureCelsius >= 0f) (batteryState.temperatureCelsius / 60.0f).coerceIn(0f, 1f) else 0f,
-                accentColor = if (batteryState.temperatureCelsius > 45.0f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-            )
-            BentoTile(
-                modifier = Modifier.weight(1f),
-                title = "Usable Storage",
-                value = if (hasStorage) "%.1f GB".format(storageUsedGb) else "Unavailable",
-                subtitle = if (hasStorage) "of %.1f GB total".format(storageTotalGb) else "Storage telemetry unavailable",
-                icon = Icons.Rounded.SdCard,
-                progress = if (hasStorage && storageTotalGb > 0f) (storageUsedGb / storageTotalGb).coerceIn(0f, 1f) else 0f
-            )
-        }
-    }
-}
-
-@Composable
-fun BentoTile(
-    modifier: Modifier = Modifier,
-    title: String,
-    value: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    progress: Float,
-    accentColor: Color = MaterialTheme.colorScheme.primary
-) {
-    HearthCard(modifier = modifier) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(18.dp)
-                )
+    val minutes = telemetry.uptimeMs / 60000
+    val entries = listOf(
+        "Battery" to if (batteryState.batteryLevel in 0..100) "${batteryState.batteryLevel}%" else "Unavailable",
+        "Temperature" to if (batteryState.temperatureCelsius >= 0) "%.1f°C".format(batteryState.temperatureCelsius) else "Unavailable",
+        "Memory" to if (hasRam) "%.1f / %.1f GB".format(ramUsedGb, ramTotalGb) else "Unavailable",
+        "Storage" to if (hasStorage) "%.1f GB available".format(telemetry.usableStorageBytes/gib) else "Unavailable"
+    )
+    HearthCard(Modifier.fillMaxWidth()) {
+        entries.chunked(2).forEach { pair ->
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { (label, value) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                        Text(value, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(CircleShape),
-                color = accentColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            HorizontalDivider()
         }
+        Text("Device uptime   ${minutes / 60}h ${minutes % 60}m", Modifier.padding(16.dp))
     }
 }
 
@@ -381,9 +255,9 @@ fun OneTapSpacesSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Active Spaces & Templates",
+                text = "Active Spaces",
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Bold
                 ),
                 color = MaterialTheme.colorScheme.onBackground
@@ -447,7 +321,7 @@ fun TemplateCard(
                 Text(
                     text = template.name,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.onSurface
@@ -516,9 +390,9 @@ fun SnapshotVaultCard(
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = "Scheduled Snapshot Vault",
+                        text = "Snapshots",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.onSurface
@@ -577,7 +451,7 @@ fun SnapshotVaultCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Create local Hearth data snapshot", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                Text("Create snapshot", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
             }
         }
     }
@@ -602,9 +476,9 @@ fun FamilyWelcomeCard() {
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Family services unavailable",
+                    text = "Welcome home",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -612,51 +486,9 @@ fun FamilyWelcomeCard() {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "This build has no media, photo storage, or smart-home integrations configured.",
+                text = "No family services configured.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
-            )
-        }
-    }
-}
-
-@Composable
-fun FamilyAppTile(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: Color,
-    onColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .heightIn(min = 120.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(color)
-            .padding(14.dp),
-        contentAlignment = Alignment.BottomStart
-    ) {
-        Column {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = onColor,
-                modifier = Modifier.size(28.dp)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = onColor
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = onColor.copy(alpha = 0.8f)
             )
         }
     }

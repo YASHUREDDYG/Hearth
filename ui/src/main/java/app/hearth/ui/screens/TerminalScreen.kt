@@ -59,14 +59,14 @@ fun TerminalScreenContent(
     val listState = rememberLazyListState()
 
     val quickCommands = listOf(
-        "neofetch",
         "uptime",
         "df -h",
         "ip addr",
         "uname -a",
         "id",
         "free -m",
-        "cat /proc/meminfo"
+        "cat /proc/meminfo",
+        "neofetch"
     )
 
     LaunchedEffect(outputLines.size) {
@@ -75,252 +75,34 @@ fun TerminalScreenContent(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Terminal Console",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (useRoot) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = if (useRoot) "ROOT [su]" else "USER [sh]",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
-                                    color = if (useRoot) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = if (useRoot) "root@hearth:~# • ProcessBuilder Direct Root Shell" else "user@hearth:~$ • ProcessBuilder Standard Shell",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                },
-                actions = {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
-                        Text(
-                            text = "Root SU",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Switch(
-                            checked = useRoot,
-                            onCheckedChange = onToggleUseRoot,
-                            modifier = Modifier.height(28.dp)
-                        )
-                    }
-                    IconButton(onClick = onClearConsole) {
-                        Icon(
-                            imageVector = Icons.Rounded.CleaningServices,
-                            contentDescription = "Clear Console",
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (useRoot && isRooted) "Root shell" else "Local shell", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Text("Root", style = MaterialTheme.typography.labelLarge)
+            Switch(checked = useRoot && isRooted, enabled = isRooted, onCheckedChange = onToggleUseRoot)
+            TextButton(onClick = onClearConsole) { Text("Clear") }
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            // Quick Command Chips Row
-            Column(modifier = Modifier.padding(bottom = 6.dp)) {
-                Text(
-                    text = "QUICK COMMAND CHIPS",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(quickCommands) { cmd ->
-                        Surface(
-                            onClick = {
-                                onExecuteCommand(cmd)
-                            },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Terminal,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = cmd,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Dark JetBrains Mono Terminal Window (#1F1E1D)
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF1F1E1D),
-                border = BorderStroke(1.dp, Color(0xFF383532))
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    item {
-                        Text(
-                            text = if (useRoot) "Diagnostics · root requested" else "Diagnostics · standard access",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color(0xFFC96442)
-                        )
-                    }
-
+        Surface(Modifier.weight(1f).fillMaxWidth(), shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                LazyColumn(state = listState, contentPadding = PaddingValues(16.dp)) {
+                    if (outputLines.isEmpty()) item { Text("Enter a command to begin", color = MaterialTheme.colorScheme.secondary) }
                     items(outputLines) { line ->
-                        Text(
-                            text = line.text,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp
-                            ),
-                            color = when {
-                                line.isError -> Color(0xFFE57373)
-                                line.text.startsWith("root@") || line.text.startsWith("#") -> Color(0xFF81C784)
-                                line.text.startsWith("user@") || line.text.startsWith("$") -> Color(0xFF64B5F6)
-                                line.text.startsWith("[SYSTEM]") -> Color(0xFFFFB74D)
-                                else -> Color(0xFFE0DCD6)
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Command Input Bar with Warm Prompt Text
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (useRoot) "root@hearth:~#" else "user@hearth:~$",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                    )
-
-                    OutlinedTextField(
-                        value = commandInput,
-                        onValueChange = { commandInput = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = {
-                            Text(
-                                if (useRoot) "Enter root command..." else "Enter command...",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        },
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            focusedContainerColor = MaterialTheme.colorScheme.background,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.background
-                        ),
-                        singleLine = true
-                    )
-
-                    IconButton(
-                        onClick = {
-                            if (commandInput.isNotBlank()) {
-                                val cmd = commandInput
-                                commandInput = ""
-                                onExecuteCommand(cmd)
-                            }
-                        },
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(if (useRoot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Run Command",
-                            tint = if (useRoot) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
-                        )
+                        Text(line.text, fontFamily = FontFamily.Monospace, fontSize = 14.sp,
+                            color = if (line.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun TerminalScreenPreview() {
-    HearthTheme {
-        TerminalScreenContent(
-            outputLines = listOf(
-                TerminalOutputLine("Hearth ProcessBuilder Console [v1.0]"),
-                TerminalOutputLine("root@hearth:~# id"),
-                TerminalOutputLine("uid=0(root) gid=0(root) groups=0(root)")
-            ),
-            useRoot = true,
-            isRooted = true,
-            onExecuteCommand = {},
-            onClearConsole = {},
-            onToggleUseRoot = {}
-        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(quickCommands) { cmd -> SuggestionChip(onClick = { commandInput = cmd }, label = { Text(cmd) }) }
+        }
+        OutlinedTextField(value = commandInput, onValueChange = { commandInput = it }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+            placeholder = { Text("Command") }, trailingIcon = {
+                Button(enabled = commandInput.isNotBlank(), onClick = {
+                    onExecuteCommand(commandInput.trim())
+                    commandInput = ""
+                }) { Text("Run") }
+            })
     }
 }

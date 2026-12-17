@@ -7,7 +7,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 // Using built-in families as fallbacks since we cannot create .ttf files directly
-val NewsreaderFontFamily = FontFamily.Serif
+val NewsreaderFontFamily = FontFamily.SansSerif
 val InterFontFamily = FontFamily.SansSerif
 val JetBrainsMonoFontFamily = FontFamily.Monospace
 
