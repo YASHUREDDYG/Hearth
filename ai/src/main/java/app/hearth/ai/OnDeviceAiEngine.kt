@@ -19,6 +19,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class OnDeviceAiEngine(private val context: Context) {
+    private fun sha256Hex(digest: ByteArray): String = digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
     enum class ModelRole { GENERAL, CODING, REVIEW }
     data class ModelSpec(val id: String, val name: String, val parameters: String, val bytes: Long, val sha: String, val url: String, val role: ModelRole = ModelRole.GENERAL)
     val specs = listOf(
@@ -145,7 +146,7 @@ class OnDeviceAiEngine(private val context: Context) {
                         completeHash.update(buffer, 0, n)
                     }
                 }
-                val digest = completeHash.digest().joinToString("") { "%02x".format(it) }
+                val digest = sha256Hex(completeHash.digest())
                 if (digest == spec.sha && tmp.renameTo(modelFile)) {
                     catalog.value = specs.map(::info)
                     specs.firstOrNull { it.role == ModelRole.CODING }?.let { codingModel.value = info(it) }
@@ -214,7 +215,10 @@ class OnDeviceAiEngine(private val context: Context) {
                     }
                 }
             }
-            check(count == spec.bytes && hash.digest().joinToString("") { "%02x".format(it) } == spec.sha) { "Model download failed verification" }
+            val actualSha = sha256Hex(hash.digest())
+            check(count == spec.bytes && actualSha == spec.sha) {
+                "Model download failed verification (bytes=$count/${spec.bytes}, sha=$actualSha)"
+            }
             check(tmp.renameTo(modelFile)) { "Could not save model" }
             completed = true
             catalog.value = specs.map(::info)
