@@ -1,6 +1,8 @@
 package app.hearth.server.http
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import app.hearth.core.telemetry.HardwareTelemetryManager
 import app.hearth.server.db.HearthDatabaseManager
 import app.hearth.server.shell.RealShellEngine
@@ -124,14 +126,47 @@ class HearthHttpServer @Inject constructor(
                     "Snapshot ${snapshot.name}: ${snapshot.status} (${snapshot.sizeBytes} bytes)."
                 }
                 "/stop-site" -> { site.unshare(); "Website sharing stopped." }
-                "/start-ssh" -> if (sshServer?.startServer() == true) "SSH server started." else "SSH server unavailable: no SSH daemon is installed."
-                "/stop-ssh" -> { sshServer?.stopServer(); "SSH server stopped or was already unavailable." }
-                "/start-alpine" -> { alpine?.startAlpineEnvironment(); if (alpine?.alpineStatus?.value?.isRunning == true) "Alpine started." else "Alpine unavailable: install a supported runtime first." }
-                "/stop-alpine" -> { alpine?.stopAlpineEnvironment(); "Alpine stopped." }
-                "/start-tunnel" -> { val url = tunnels?.startGlobalTunnel().orEmpty(); if (url.isBlank()) "Tunnel unavailable: no tunnel provider is configured." else "Tunnel started at $url." }
-                "/stop-tunnel" -> { tunnels?.stopGlobalTunnel(); "Tunnel stopped." }
+                "/start-ssh" -> requestTermuxRuntime("ssh", true)
+                "/stop-ssh" -> requestTermuxRuntime("ssh", false)
+                "/start-alpine" -> requestTermuxRuntime("alpine", true)
+                "/stop-alpine" -> requestTermuxRuntime("alpine", false)
+                "/start-tunnel" -> requestTermuxRuntime("cloudflare", true)
+                "/stop-tunnel" -> requestTermuxRuntime("cloudflare", false)
                 else -> throw IllegalArgumentException("Unknown action")
             }
+        }
+    }
+
+    private fun requestTermuxRuntime(service: String, start: Boolean): String {
+        val permission = "com.termux.permission.RUN_COMMAND"
+        if (context.packageManager.getLaunchIntentForPackage("com.termux") == null) {
+            return "${service.capitalize(Locale.US)} runtime unavailable. Install Termux first."
+        }
+        if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            return "${service.capitalize(Locale.US)} runtime is blocked. Grant Hearth the Termux Run Command permission in App info."
+        }
+        val command = if (start) when (service) {
+            "ssh" -> "pkg install -y openssh; ssh-keygen -A; exec sshd -D -e -p 8022 -o PasswordAuthentication=no -o AllowTcpForwarding=no"
+            "alpine" -> "pkg install -y proot-distro; proot-distro install alpine || true; exec proot-distro login alpine -- /bin/sh"
+            "cloudflare" -> "pkg install -y cloudflared; exec cloudflared tunnel --url http://127.0.0.1:8088"
+            else -> return "Unknown runtime."
+        } else when (service) {
+            "ssh" -> "pkill -f -- 'sshd -D -e -p 8022' || true"
+            "alpine" -> "pkill -f -- 'proot-distro login alpine' || true"
+            "cloudflare" -> "pkill -f -- 'cloudflared tunnel' || true"
+            else -> return "Unknown runtime."
+        }
+        val intent = Intent("com.termux.RUN_COMMAND")
+            .setClassName("com.termux", "com.termux.app.RunCommandService")
+            .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+            .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-ec", command))
+            .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+            .putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
+        return try {
+            context.startService(intent)
+            if (start) "${service.capitalize(Locale.US)} runtime start requested in Termux." else "${service.capitalize(Locale.US)} runtime stop requested in Termux."
+        } catch (e: Exception) {
+            "${service.capitalize(Locale.US)} runtime could not be started: ${e.message ?: "Termux rejected the request"}."
         }
     }
 
