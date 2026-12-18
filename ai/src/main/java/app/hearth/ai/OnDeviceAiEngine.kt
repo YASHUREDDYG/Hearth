@@ -133,6 +133,31 @@ class OnDeviceAiEngine(private val context: Context) {
             downloadError.value = null
             check(modelDirectory.usableSpace > spec.bytes + 64 * 1024 * 1024) { "Insufficient phone storage for this model" }
             downloadProgress.value = 0f
+            // A previous attempt may have received the complete file but failed before rename.
+            // Validate and promote it locally instead of issuing an invalid Range request.
+            if (tmp.isFile && tmp.length() == spec.bytes) {
+                val completeHash = MessageDigest.getInstance("SHA-256")
+                tmp.inputStream().use { input ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        completeHash.update(buffer, 0, n)
+                    }
+                }
+                val digest = completeHash.digest().joinToString("") { "%02x".format(it) }
+                if (digest == spec.sha && tmp.renameTo(modelFile)) {
+                    catalog.value = specs.map(::info)
+                    specs.firstOrNull { it.role == ModelRole.CODING }?.let { codingModel.value = info(it) }
+                    specs.firstOrNull { it.role == ModelRole.REVIEW }?.let { reviewModel.value = info(it) }
+                    if (selected.value.id == id) selected.value = info(spec)
+                    completed = true
+                    downloadProgress.value = 1f
+                    emit(1f)
+                    return@flow
+                }
+                tmp.delete()
+            }
             val connection = (URL(spec.url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20000
                 readTimeout = 60000
