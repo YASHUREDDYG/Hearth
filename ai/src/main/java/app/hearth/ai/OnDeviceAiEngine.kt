@@ -178,6 +178,8 @@ class OnDeviceAiEngine(private val context: Context) {
             check(count == spec.bytes && hash.digest().joinToString("") { "%02x".format(it) } == spec.sha) { "Model download failed verification" }
             check(tmp.renameTo(modelFile)) { "Could not save model" }
             catalog.value = specs.map(::info)
+            specs.firstOrNull { it.role == ModelRole.CODING }?.let { codingModel.value = info(it) }
+            specs.firstOrNull { it.role == ModelRole.REVIEW }?.let { reviewModel.value = info(it) }
             if (selected.value.id == id) selected.value = info(spec)
             emit(1f)
         } finally {

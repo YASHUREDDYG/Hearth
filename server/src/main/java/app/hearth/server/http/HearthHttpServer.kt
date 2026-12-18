@@ -1,5 +1,6 @@
 package app.hearth.server.http
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -139,6 +140,7 @@ class HearthHttpServer @Inject constructor(
         }
     }
 
+    @SuppressLint("SdCardPath") // Termux requires this fixed executable path in RUN_COMMAND intents.
     private fun requestTermuxRuntime(service: String, start: Boolean): String {
         val permission = "com.termux.permission.RUN_COMMAND"
         if (context.packageManager.getLaunchIntentForPackage("com.termux") == null) {

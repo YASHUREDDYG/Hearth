@@ -1,5 +1,6 @@
 package app.hearth.server.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -115,6 +116,7 @@ class HearthServerService : Service() {
         return START_STICKY
     }
 
+    @SuppressLint("WakelockTimeout") // Released with the foreground service lifecycle.
     private fun acquireLocks() {
         try {
             if (wakeLock == null || wakeLock?.isHeld == false) {
