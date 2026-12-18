@@ -2,8 +2,8 @@ package app.hearth.ui.screens.settings
 
 import android.content.Intent
 import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 internal fun RuntimeToolsCard() {
     val context = LocalContext.current
     val permission = "com.termux.permission.RUN_COMMAND"
-    var pending by rememberSaveable { mutableStateOf<String?>(null) }
     var message by rememberSaveable { mutableStateOf("") }
     val actions = mapOf(
         "Open Alpine Linux" to "alpine",
@@ -40,11 +39,11 @@ internal fun RuntimeToolsCard() {
             message = error.localizedMessage ?: "Could not open Termux."
         }
     }
-    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val action = pending
-        pending = null
-        if (granted && action != null) launch(action)
-        else message = "Install Termux and grant Hearth permission to run commands."
+    fun openPermissionSettings() {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
     }
     Card {
         Column(Modifier.padding(16.dp)) {
@@ -53,11 +52,11 @@ internal fun RuntimeToolsCard() {
             actions.forEach { (label, action) ->
                 TextButton(onClick = {
                     if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) launch(action)
-                    else {
-                        pending = action
-                        permissionRequest.launch(permission)
-                    }
+                    else message = "Grant Run Command permission in Hearth App info first."
                 }) { Text(label) }
+            }
+            if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                TextButton(onClick = ::openPermissionSettings) { Text("Open Hearth permission settings") }
             }
             if (message.isNotEmpty()) Text(message)
         }
