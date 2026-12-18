@@ -76,7 +76,7 @@ class OnDeviceAiEngine(private val context: Context) {
         check(patch.isNotBlank() && patch.length <= 120_000) { "Patch is empty or too large for review." }
         check(generating.compareAndSet(false, true)) { "The model is answering another request." }
         try {
-            Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), maxNumTokens = 1200, cacheDir = context.cacheDir.absolutePath)).use { engine ->
+            Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.GPU(), maxNumTokens = 1200, cacheDir = context.cacheDir.absolutePath)).use { engine ->
                 engine.initialize()
                 engine.createConversation(com.google.ai.edge.litertlm.ConversationConfig(
                     systemInstruction = com.google.ai.edge.litertlm.Contents.of(
@@ -291,7 +291,7 @@ class OnDeviceAiEngine(private val context: Context) {
         }) hearthContext else ""
         check(generating.compareAndSet(false, true)) { "The model is answering another request." }
         try {
-            Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), maxNumTokens = 2048, cacheDir = context.cacheDir.absolutePath)).use { engine ->
+            Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.GPU(), maxNumTokens = 2048, cacheDir = context.cacheDir.absolutePath)).use { engine ->
                 engine.initialize()
                 val messages = contextTurns.map {
                     when (it.role) {

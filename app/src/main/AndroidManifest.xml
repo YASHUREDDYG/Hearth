@@ -27,6 +27,15 @@
             android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.Hearth">
+        <!-- LiteRT-LM GPU delegate dependencies. They are optional so devices
+             without OpenCL still install; the engine reports a clear fallback
+             error instead of failing during manifest loading. -->
+        <uses-native-library
+            android:name="libvndksupport.so"
+            android:required="false" />
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
