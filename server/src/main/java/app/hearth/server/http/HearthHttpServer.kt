@@ -8,6 +8,7 @@ import app.hearth.server.db.HearthDatabaseManager
 import app.hearth.server.shell.RealShellEngine
 import app.hearth.server.projects.HearthProject
 import app.hearth.server.projects.HearthProjectManager
+import app.hearth.server.ai.AiEngineeringReview
 import app.hearth.core.privilege.PrivilegeManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,7 @@ class HearthHttpServer @Inject constructor(
     private val tunnels: app.hearth.server.manager.TunnelManager? = null,
     private val projects: HearthProjectManager? = null
 ) {
+    private val engineeringReview = AiEngineeringReview()
     private val site by lazy { siteHost ?: app.hearth.server.manager.FolderSite(context) }
 
     private val actionSnapshots by lazy { snapshots ?: app.hearth.server.manager.SnapshotManager(context) }
@@ -455,6 +457,7 @@ class HearthHttpServer @Inject constructor(
             path == "/api/ai/models" -> handleModels(request)
             path == "/api/ai/network" -> handleAiNetwork(request)
             path == "/api/ai/chat" || path == "/api/ai/chat/" -> handleAiChat(request)
+            path == "/api/ai/engineering/review" && request.method == "POST" -> handleEngineeringReview(request)
             path == "/api/website" -> handleWebsite(request)
             path == "/v1/chat/completions" -> handleCompletion(request)
             path == "/v1/models" && request.method == "GET" -> jsonResponse(200, "OK", JSONObject()
@@ -704,6 +707,23 @@ class HearthHttpServer @Inject constructor(
             jsonResponse(200, "OK", JSONObject().put("answer", answer).toString())
         } catch (e: Exception) {
             jsonResponse(503, "Unavailable", JSONObject().put("error", e.message).toString())
+        }
+    }
+
+    private fun handleEngineeringReview(request: HttpRequest): HttpResponse {
+        if (!request.hasJsonContentType()) return jsonResponse(415, "Unsupported Media Type", "{}")
+        return try {
+            val patch = JSONObject(request.body).optString("patch")
+            val result = engineeringReview.review(patch)
+            jsonResponse(200, "OK", JSONObject().apply {
+                put("accepted", result.accepted)
+                put("fingerprint", result.fingerprint)
+                put("files", JSONArray(result.changedFiles))
+                put("findings", JSONArray(result.findings))
+                put("next", if (result.accepted) "Run the isolated build and tests, then request user approval." else "Repair findings and review the patch again.")
+            }.toString())
+        } catch (e: Exception) {
+            jsonResponse(400, "Bad Request", JSONObject().put("error", e.message ?: "Invalid patch").toString())
         }
     }
 
