@@ -137,6 +137,8 @@ class OnDeviceAiEngine(private val context: Context) {
                 readTimeout = 60000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "Hearth/1.0 model-downloader")
+                // Hash the exact LiteRT bytes; never allow a transparent gzip response.
+                setRequestProperty("Accept-Encoding", "identity")
             }
             val hash = MessageDigest.getInstance("SHA-256")
             var count = if (tmp.isFile) tmp.length() else 0L
@@ -160,6 +162,10 @@ class OnDeviceAiEngine(private val context: Context) {
                 tmp.delete()
                 count = 0L
                 hash.reset()
+            }
+            check(connection.getHeaderField("Content-Encoding").isNullOrBlank() ||
+                connection.getHeaderField("Content-Encoding").equals("identity", ignoreCase = true)) {
+                "Model server returned compressed bytes; retrying with an uncompressed response is required."
             }
             val contentLength = connection.getHeaderFieldLong("Content-Length", -1L)
             val expectedTotal = if (count > 0L && responseCode == HttpURLConnection.HTTP_PARTIAL && contentLength > 0L) {
