@@ -4,6 +4,16 @@ All notable changes to **Hearth** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Dedicated Qwen2.5 Coder 1.5B coding and 3B independent review model slots, with pinned download verification under `HEARTH/AI`.
+- Read-only two-pass engineering review endpoint: static Hearth policy followed by the independent review model when installed.
+- HMAC-SHA256 webhook signature verification and engineering workflow documentation.
+
+### Security
+- Patch review rejects generated artifacts, credential-shaped content, unsafe process execution, privilege escalation, and download-to-shell patterns.
+
 ## [1.0.0] - 2025-02-23
 
 ### Added

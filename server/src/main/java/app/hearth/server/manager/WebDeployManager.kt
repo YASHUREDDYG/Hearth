@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.security.SecureRandom
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.UUID
 import javax.inject.Inject
@@ -59,5 +62,17 @@ class WebDeployManager @Inject constructor() {
         val secret = "whsec_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         _deployConfig.value = _deployConfig.value.copy(webhookSecret = secret)
         return secret
+    }
+
+    /** Verify a GitHub-style sha256 signature without executing the webhook. */
+    fun verifyWebhookSignature(payload: ByteArray, signatureHeader: String): Boolean {
+        val secret = _deployConfig.value.webhookSecret
+        if (secret.isBlank() || payload.isEmpty()) return false
+        val supplied = signatureHeader.removePrefix("sha256=").trim().lowercase()
+        if (supplied.length != 64 || supplied.any { it !in "0123456789abcdef" }) return false
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(secret.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
+        val expected = mac.doFinal(payload).joinToString("") { "%02x".format(it) }
+        return java.security.MessageDigest.isEqual(expected.toByteArray(StandardCharsets.US_ASCII), supplied.toByteArray(StandardCharsets.US_ASCII))
     }
 }

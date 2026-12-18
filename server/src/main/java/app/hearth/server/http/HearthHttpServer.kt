@@ -715,12 +715,19 @@ class HearthHttpServer @Inject constructor(
         return try {
             val patch = JSONObject(request.body).optString("patch")
             val result = engineeringReview.review(patch)
+            val reviewerInstalled = ai.availableModels.value.any { it.id == "qwen25-coder-3b" && it.isDownloaded }
+            val reviewerOutput = if (result.accepted && reviewerInstalled) {
+                runCatching { ai.reviewPatch(patch) }.getOrElse { "{\"accepted\":false,\"findings\":[\"Independent reviewer failed: ${it.message}\"],\"risk\":\"high\"}" }
+            } else null
+            val reviewerAccepted = reviewerOutput?.let { runCatching { JSONObject(it).optBoolean("accepted", false) }.getOrDefault(false) } ?: false
             jsonResponse(200, "OK", JSONObject().apply {
-                put("accepted", result.accepted)
+                put("accepted", result.accepted && (!reviewerInstalled || reviewerAccepted))
                 put("fingerprint", result.fingerprint)
                 put("files", JSONArray(result.changedFiles))
                 put("findings", JSONArray(result.findings))
-                put("next", if (result.accepted) "Run the isolated build and tests, then request user approval." else "Repair findings and review the patch again.")
+                put("reviewerModel", if (reviewerInstalled) "qwen25-coder-3b" else JSONObject.NULL)
+                put("review", reviewerOutput ?: "Reviewer model is not installed; static policy only.")
+                put("next", if (result.accepted && (!reviewerInstalled || reviewerAccepted)) "Run the isolated build and tests, then request user approval." else "Repair findings and review the patch again.")
             }.toString())
         } catch (e: Exception) {
             jsonResponse(400, "Bad Request", JSONObject().put("error", e.message ?: "Invalid patch").toString())

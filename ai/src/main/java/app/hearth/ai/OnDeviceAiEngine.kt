@@ -19,12 +19,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class OnDeviceAiEngine(private val context: Context) {
-    data class ModelSpec(val id: String, val name: String, val parameters: String, val bytes: Long, val sha: String, val url: String)
+    enum class ModelRole { GENERAL, CODING, REVIEW }
+    data class ModelSpec(val id: String, val name: String, val parameters: String, val bytes: Long, val sha: String, val url: String, val role: ModelRole = ModelRole.GENERAL)
     val specs = listOf(
         ModelSpec("smollm2-135m", "SmolLM2 135M", "135M", MODEL_SIZE, SHA, MODEL_URL),
         ModelSpec("smollm2-360m", "SmolLM2 360M", "360M", 373719040L, "8e2834da211b439751af968ed650febdde5a8cb8d88bc6c1a3059f049caa5c2e", "https://huggingface.co/litert-community/SmolLM2-360M-Instruct/resolve/327625a06971d1333da38549f7680e30ced80a6e/SmolLM2_360M_instruct.litertlm"),
         ModelSpec("qwen2-0-5b", "Qwen2 0.5B Instruct", "0.5B", 647377840L, "0f01cc004b8eb62b92ba6be85ed05a248ba0d2f78af94c4949b313eccfb4c157", "https://huggingface.co/litert-community/Qwen2-0.5B-Instruct/resolve/6412f2b6afabca3cc299dcac80740dc856ef298d/Qwen2_0.5B_Instruct.litertlm"),
         ModelSpec("qwen25-1-5b", "Qwen2.5 1.5B Instruct", "1.5B", 1597922856L, "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e", "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/resolve/60257f9f1d00ca1f24cc5ce3b829b4139be1ca2b/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"),
+        // Dedicated engineering pair. The reviewer is loaded on demand and never replaces the chat model.
+        ModelSpec("qwen25-coder-1-5b", "Qwen2.5 Coder 1.5B (coding)", "1.5B", 1118076928L, "4b0069e810f49c9d310b00fecd2864a10ebce57c4c160b4757ddf299517767fd", "https://huggingface.co/litert-community/Qwen2.5-Coder-1.5B-Instruct/resolve/8765214db5d8ee5e0ae62beb26a0dfd5c80c5a1d/Qwen2.5-Coder-1.5B-Instruct_int4.litertlm", ModelRole.CODING),
+        ModelSpec("qwen25-coder-3b", "Qwen2.5 Coder 3B (review)", "3B", 3433083824L, "c176ac0dc2d83f21e46fb339cf97e87bba65cd03afa80027367f5d3f8db2358e", "https://huggingface.co/litert-community/Qwen2.5-Coder-3B-Instruct/resolve/1a4016129cc70e5b4b4f1001f8d86d3895109f8a/Qwen2.5_Coder_3B_It.litertlm", ModelRole.REVIEW),
     )
     val modelDirectory = File(context.filesDir, "HEARTH/AI").apply { check(isDirectory || mkdirs()) }
     private fun file(id: String) = File(modelDirectory, "$id.litertlm")
@@ -43,12 +47,45 @@ class OnDeviceAiEngine(private val context: Context) {
     val activeModel = selected.asStateFlow()
     private val catalog = MutableStateFlow(specs.map(::info))
     val availableModels = catalog.asStateFlow()
+    val codingModel = MutableStateFlow(specs.first { it.role == ModelRole.CODING }.let(::info))
+    val reviewModel = MutableStateFlow(specs.first { it.role == ModelRole.REVIEW }.let(::info))
     val downloadingId = MutableStateFlow<String?>(null)
     val downloadError = MutableStateFlow<String?>(null)
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     fun requestDownload(id: String) {
         require(specs.any { it.id == id }) { "Unknown model" }
         scope.launch { try { downloadModel(id).collect {} } catch (e: Exception) { downloadError.value = e.message } }
+    }
+
+    /** Returns the model assigned to a role, without changing the user's chat model. */
+    fun modelFor(role: ModelRole): ModelSpec = specs.first { it.role == role }
+
+    /** Independent, on-device review pass. It is deliberately read-only: it returns findings only. */
+    fun reviewPatch(patch: String): String = kotlinx.coroutines.runBlocking {
+        val spec = modelFor(ModelRole.REVIEW)
+        val modelFile = file(spec.id)
+        check(modelFile.isFile) { "Download ${spec.name} before running an independent review." }
+        check(patch.isNotBlank() && patch.length <= 120_000) { "Patch is empty or too large for review." }
+        check(generating.compareAndSet(false, true)) { "The model is answering another request." }
+        try {
+            Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), maxNumTokens = 1200, cacheDir = context.cacheDir.absolutePath)).use { engine ->
+                engine.initialize()
+                engine.createConversation(com.google.ai.edge.litertlm.ConversationConfig(
+                    systemInstruction = com.google.ai.edge.litertlm.Contents.of(
+                        "You are Hearth's independent secure code reviewer. Review only the supplied unified diff. " +
+                            "Return concise JSON with keys accepted (boolean), findings (array), and risk (low|medium|high). " +
+                            "Reject privilege escalation, arbitrary shell, secret exposure, unsafe networking, and self-modifying updates."
+                    ),
+                    samplerConfig = com.google.ai.edge.litertlm.SamplerConfig(topK = 30, topP = 0.85, temperature = 0.1, seed = 19)
+                )).use { conversation ->
+                    val out = StringBuilder()
+                    conversation.sendMessageAsync(patch).collect { chunk ->
+                        chunk.contents.contents.filterIsInstance<com.google.ai.edge.litertlm.Content.Text>().forEach { out.append(it.text) }
+                    }
+                    return@runBlocking out.toString().trim().ifBlank { "{\"accepted\":false,\"findings\":[\"Reviewer returned no result\"],\"risk\":\"high\"}" }
+                }
+            }
+        } finally { generating.set(false) }
     }
     @Volatile var serviceAction: ((String) -> String)? = null
 

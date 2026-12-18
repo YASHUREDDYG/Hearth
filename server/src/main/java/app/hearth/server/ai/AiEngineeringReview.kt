@@ -16,6 +16,10 @@ class AiEngineeringReview {
         "Runtime.getRuntime().exec", "ProcessBuilder(", "DexClassLoader(", "setWorldReadable",
         "su -c", "curl | sh", "wget | sh", "chmod 777", "disableKeyguard"
     )
+    private val secretPatterns = listOf(
+        Regex("-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+        Regex("(?i)(api[_-]?key|secret|token)\\s*[:=]\\s*['\"][^'\"]{12,}['\"]")
+    )
 
     fun review(patch: String): EngineeringReview {
         val findings = mutableListOf<String>()
@@ -27,10 +31,14 @@ class AiEngineeringReview {
             if (file.contains("..") || allowedRoots.none { file.startsWith(it) }) {
                 findings += "File is outside the Hearth source allowlist: $file"
             }
+            if (file.contains("/build/") || file.endsWith(".apk") || file.endsWith(".aab")) {
+                findings += "Generated artifacts cannot be patched directly: $file"
+            }
         }
         patch.lineSequence().forEachIndexed { index, line ->
             if (line.length > 240) findings += "Line ${index + 1} exceeds 240 characters"
             forbidden.firstOrNull { line.contains(it) }?.let { findings += "Line ${index + 1} contains blocked operation: $it" }
+            if (secretPatterns.any { it.containsMatchIn(line) }) findings += "Line ${index + 1} looks like a credential or private key"
         }
         val digest = MessageDigest.getInstance("SHA-256").digest(patch.toByteArray())
             .joinToString("") { "%02x".format(it) }
