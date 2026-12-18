@@ -126,6 +126,7 @@ class OnDeviceAiEngine(private val context: Context) {
         val modelFile = file(id)
         if (modelFile.exists() || !downloading.compareAndSet(false, true)) return@flow
         val tmp = File(modelDirectory, "$id.download")
+        var completed = false
         try {
             downloadingId.value = id
             downloadError.value = null
@@ -183,6 +184,7 @@ class OnDeviceAiEngine(private val context: Context) {
             }
             check(count == spec.bytes && hash.digest().joinToString("") { "%02x".format(it) } == spec.sha) { "Model download failed verification" }
             check(tmp.renameTo(modelFile)) { "Could not save model" }
+            completed = true
             catalog.value = specs.map(::info)
             specs.firstOrNull { it.role == ModelRole.CODING }?.let { codingModel.value = info(it) }
             specs.firstOrNull { it.role == ModelRole.REVIEW }?.let { reviewModel.value = info(it) }
@@ -192,7 +194,8 @@ class OnDeviceAiEngine(private val context: Context) {
             downloadError.value = e.message ?: "Model download failed. The partial file is safe and will resume on retry."
             throw e
         } finally {
-            tmp.delete()
+            // Keep an incomplete verified-prefix so a retry can continue with HTTP Range.
+            if (completed) tmp.delete()
             downloadProgress.value = null
             downloadingId.value = null
             downloading.set(false)
