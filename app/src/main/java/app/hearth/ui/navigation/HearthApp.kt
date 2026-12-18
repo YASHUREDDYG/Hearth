@@ -252,6 +252,7 @@ fun HearthApp() {
                                 webLookup = aiVm.webLookup.collectAsState().value,
                                 onWebLookup = aiVm::setWebLookup,
                                 progress = aiVm?.progress?.collectAsState()?.value,
+                                downloadError = aiVm?.downloadError?.collectAsState()?.value,
                                 onDownload = { aiVm?.download() },
                                 activeModel = activeModel,
                                 availableModels = availableModels,

@@ -26,6 +26,7 @@ class AiViewModel @Inject constructor(
     fun setWebLookup(enabled: Boolean) = aiEngine.setInternetKnowledge(enabled)
 
     val progress = aiEngine.downloadProgress.asStateFlow()
+    val downloadError = aiEngine.downloadError.asStateFlow()
     private val _messages = MutableStateFlow(aiEngine.chatHistory.value)
     fun download() {
         viewModelScope.launch {

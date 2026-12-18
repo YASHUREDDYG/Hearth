@@ -36,7 +36,13 @@ class OnDeviceAiEngine(private val context: Context) {
         val old = File(context.filesDir, "SmolLM2-135M.litertlm")
         if (old.isFile && !file("smollm2-135m").exists()) check(old.renameTo(file("smollm2-135m")))
     }
-    private fun info(spec: ModelSpec) = AiModelInfo(spec.id, spec.name, spec.parameters, file(spec.id).isFile)
+    private fun info(spec: ModelSpec) = AiModelInfo(
+        id = spec.id,
+        name = spec.name,
+        parameterSize = spec.parameters,
+        isDownloaded = file(spec.id).isFile,
+        downloadSizeBytes = spec.bytes
+    )
     private val selectionFile = File(modelDirectory, "selected.txt")
     private val selected = MutableStateFlow(run {
         val storedId = runCatching { selectionFile.readText().trim() }.getOrNull()
@@ -182,6 +188,9 @@ class OnDeviceAiEngine(private val context: Context) {
             specs.firstOrNull { it.role == ModelRole.REVIEW }?.let { reviewModel.value = info(it) }
             if (selected.value.id == id) selected.value = info(spec)
             emit(1f)
+        } catch (e: Exception) {
+            downloadError.value = e.message ?: "Model download failed. The partial file is safe and will resume on retry."
+            throw e
         } finally {
             tmp.delete()
             downloadProgress.value = null

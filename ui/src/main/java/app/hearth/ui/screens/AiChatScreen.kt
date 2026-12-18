@@ -51,6 +51,7 @@ fun AiChatScreen(
     webLookup: Boolean = false,
     onWebLookup: (Boolean) -> Unit = {},
     progress: Float? = null,
+    downloadError: String? = null,
     onDownload: () -> Unit = {},
     isGenerating: Boolean = false,
     onSelectModel: (String) -> Unit = {},
@@ -120,7 +121,7 @@ fun AiChatScreen(
             if (availableModels.isEmpty()) item { Text("No models available", Modifier.padding(vertical = 18.dp)) }
             items(availableModels) { model ->
                 ListItem(headlineContent = { Text(model.name) },
-                    supportingContent = { Text(model.parameterSize + (if (model.id == "qwen25-1-5b") " · 1.6 GB" else "") + if (model.isDownloaded) " · Installed" else " · Download required") },
+                    supportingContent = { Text(model.parameterSize + " · " + formatBytes(model.downloadSizeBytes) + if (model.isDownloaded) " · Installed" else " · Download required") },
                     trailingContent = { if (model.id == activeModel.id) Icon(Icons.Rounded.Check, "Selected") },
                     modifier = Modifier.clickable(enabled = progress == null && !isGenerating) {
                         if (activeModel.id != model.id) onSelectModel(model.id)
@@ -150,6 +151,8 @@ fun AiChatScreen(
         if (progress != null) {
             LinearProgressIndicator(progress = { progress.coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
             Text("Downloading to HEARTH/AI · ${(100*progress).toInt()}%")
+        } else if (!downloadError.isNullOrBlank()) {
+            Text(downloadError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         } else if (!activeModel.isDownloaded && availableModels.isNotEmpty()) {
             Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) { Text("Download to phone") }
         }
@@ -186,6 +189,12 @@ fun AiChatScreen(
                 }) { Icon(Icons.Rounded.ArrowUpward, "Send") }
             })
     }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1024L * 1024L * 1024L -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+    bytes >= 1024L * 1024L -> "%.0f MB".format(bytes / (1024.0 * 1024.0))
+    else -> "size unknown"
 }
 
 @Composable
