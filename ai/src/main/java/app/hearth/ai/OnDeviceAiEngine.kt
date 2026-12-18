@@ -27,8 +27,9 @@ class OnDeviceAiEngine(private val context: Context) {
         ModelSpec("qwen2-0-5b", "Qwen2 0.5B Instruct", "0.5B", 647377840L, "0f01cc004b8eb62b92ba6be85ed05a248ba0d2f78af94c4949b313eccfb4c157", "https://huggingface.co/litert-community/Qwen2-0.5B-Instruct/resolve/6412f2b6afabca3cc299dcac80740dc856ef298d/Qwen2_0.5B_Instruct.litertlm"),
         ModelSpec("qwen25-1-5b", "Qwen2.5 1.5B Instruct", "1.5B", 1597922856L, "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e", "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/resolve/60257f9f1d00ca1f24cc5ce3b829b4139be1ca2b/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"),
         // Dedicated engineering pair. The reviewer is loaded on demand and never replaces the chat model.
-        ModelSpec("qwen25-coder-1-5b", "Qwen2.5 Coder 1.5B (coding)", "1.5B", 1118076928L, "4b0069e810f49c9d310b00fecd2864a10ebce57c4c160b4757ddf299517767fd", "https://huggingface.co/litert-community/Qwen2.5-Coder-1.5B-Instruct/resolve/8765214db5d8ee5e0ae62beb26a0dfd5c80c5a1d/Qwen2.5-Coder-1.5B-Instruct_int4.litertlm", ModelRole.CODING),
-        ModelSpec("qwen25-coder-3b", "Qwen2.5 Coder 3B (review)", "3B", 3433083824L, "c176ac0dc2d83f21e46fb339cf97e87bba65cd03afa80027367f5d3f8db2358e", "https://huggingface.co/litert-community/Qwen2.5-Coder-3B-Instruct/resolve/1a4016129cc70e5b4b4f1001f8d86d3895109f8a/Qwen2.5_Coder_3B_It.litertlm", ModelRole.REVIEW),
+        // These are the official Hugging Face LFS object IDs (the raw file SHA-256).
+        ModelSpec("qwen25-coder-1-5b", "Qwen2.5 Coder 1.5B (coding)", "1.5B", 1118076928L, "289e5071b2b92218f97d2503cd35160c30e06693c39c7afb7447711c42dd0e30", "https://huggingface.co/litert-community/Qwen2.5-Coder-1.5B-Instruct/resolve/d7e04ff13e70f9beb3d9f41052da4bab326ac241/Qwen2.5-Coder-1.5B-Instruct_int4.litertlm", ModelRole.CODING),
+        ModelSpec("qwen25-coder-3b", "Qwen2.5 Coder 3B (review)", "3B", 3433083824L, "78d23da074383f52f852b945b8090870e6c9dded02a842f535ee3ccb9e2874f3", "https://huggingface.co/litert-community/Qwen2.5-Coder-3B-Instruct/resolve/28a2cdaa34499413137d434ff242fc2a7faf7f63/Qwen2.5_Coder_3B_It.litertlm", ModelRole.REVIEW),
     )
     val modelDirectory = File(context.filesDir, "HEARTH/AI").apply { check(isDirectory || mkdirs()) }
     private fun file(id: String) = File(modelDirectory, "$id.litertlm")
